@@ -1,7 +1,7 @@
 {
   "name": "drawthis",
   "version": "1.0.0",
-  "description": "Schémas clairs au rendu dessiné à la main (workflow, archi, cycle de vie, infra, séquence, matrice) livrés en un seul PNG. Sans installation : Python + le navigateur déjà présent.",
+  "description": "Générateur de schémas .png au rendu dessiné à la main (workflow, archi, cycle de vie, infra, séquence, matrice). Sans installation : Python + le navigateur déjà présent.",
   "author": {
     "name": "MrGeyMeurt"
   },
