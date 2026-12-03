@@ -3,12 +3,12 @@
   "owner": {
     "name": "MrGeyMeurt"
   },
-  "description": "Marketplace du plugin drawthis : schémas au rendu dessiné à la main, livrés en PNG.",
+  "description": "Marketplace du plugin drawthis : générateur de schémas .png au rendu dessiné à la main.",
   "plugins": [
     {
       "name": "drawthis",
       "source": "./",
-      "description": "Schémas clairs au rendu dessiné à la main, livrés en un seul PNG."
+      "description": "Générateur de schémas .png au rendu dessiné à la main."
     }
   ]
 }
