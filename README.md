@@ -4,7 +4,7 @@
 
 Plugin Claude Code : générateur de schémas .png au rendu dessiné à la main (workflow, architecture,
 cycle de vie, infra, séquence, matrice actuel → cible). Chaque schéma tient en **un seul PNG** : on
-peut le rouvrir sur excalidraw.com pour le retoucher, et Claude peut le mettre à jour. Un exemple par
+peut le rouvrir sur [excalidraw.com](https://excalidraw.com) pour le retoucher, et Claude peut le mettre à jour. Un exemple par
 type de schéma dans [`examples/`](examples/).
 
 ## Prérequis
