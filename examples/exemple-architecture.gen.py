@@ -1,0 +1,26 @@
+from kit import Diagram
+d = Diagram("Appli auto-hébergée : composants")
+web = d.block("App web", "navigateur", "gris", 150, 220)
+mob = d.block("Appli mobile", "iOS", "gris", 150, 350)
+agent = d.block("✦ Agent IA", "via MCP", "gris", 150, 480, dashed=True)
+d.badge(agent, "prévu", "jaune")
+api = d.block("API REST", "PocketBase", "bleu", 480, 220)
+logic = d.block("Logique métier", "hooks JS", "bleu", 480, 350)
+mcp = d.block("Serveur MCP", "à venir", "bleu", 480, 480, dashed=True)
+db = d.block("Base de données", "SQLite", "violet", 790, 230, shape="cylinder")
+imp = d.block("Import", "relevés CSV", "bleu", 790, 480)
+bank = d.block("Banque", "export CSV", "blanc", 1190, 480)
+clients = d.container("Clients", [web, mob, agent], pad=30)
+d.container("Serveur auto-hébergé", [api, logic, mcp, db, imp], pad=40)
+
+d.arrow(web, api)
+d.arrow(mob, api, sides=("right", "left"))          # deux arrivées sur le même bord : écartées
+d.arrow(agent, mcp, color="gris", dashed=True)
+d.arrow(api, logic)
+d.arrow(logic, db, sides=("right", "left"))
+d.arrow(mcp, logic, color="gris", dashed=True)
+d.arrow(imp, db)
+d.arrow(bank, imp, label="fichier")
+d.legend([("gris", "client"), ("bleu", "service"), ("violet", "données"), ("blanc", "externe"),
+          ("ligne", "gris", True, "prévu")])
+d.save()
