@@ -47,7 +47,10 @@ CHARSET = ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 "
            "àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒÆñÑß")
 
 PALETTE_BG = {"#e9ecef", "#ffffff", "#a5d8ff", "#ffec99", "#b2f2bb", "#d0bfff", "#ffc9c9", "#fff3bf",
-              "#1e1e1e", "transparent"}
+              "#1e1e1e", "transparent",
+              # teintes du type Structure (kit TINTS)
+              "#f8f9fa", "#e7f5ff", "#d0ebff", "#f3f0ff", "#e5dbff", "#fff9db", "#ebfbee", "#d3f9d8",
+              "#fff5f5", "#ffe3e3"}
 PALETTE_STROKE = {"#868e96", "#1e1e1e", "#1971c2", "#f08c00", "#2f9e44", "#6741d9", "#e03131", "#fab005",
                   "#495057", "#e8590c", "#ffffff", "transparent"}
 SHAPES = {"rectangle", "ellipse", "diamond"}
@@ -181,7 +184,8 @@ def apply_style(data, style):
     s = STYLES[style]
     for e in data["elements"]:
         if e.get("type") == "text":
-            e["fontFamily"] = s["fontFamily"]
+            if e.get("fontFamily") != 3:   # chasse fixe (kit MONO) gardée dans les deux styles
+                e["fontFamily"] = s["fontFamily"]
         elif e.get("type") in SHAPES | {"arrow", "line"} or "roughness" in e:
             e["roughness"] = s["roughness"]
     data.setdefault("x-diagram", {})["style"] = style

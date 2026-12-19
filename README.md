@@ -3,7 +3,7 @@
 ![Déroulé d'un schéma drawthis](docs/diagrams/drawthis-deroule.png)
 
 Plugin Claude Code qui génère des schémas au style dessiné à la main : workflow, architecture, 
-cycle de vie, infra, séquence, matrice actuel → cible. Chaque schéma tient en un seul PNG, que 
+cycle de vie, infra, séquence, matrice actuel → cible, structure. Chaque schéma tient en un seul PNG, que 
 tu peux rouvrir sur [excalidraw.com](https://excalidraw.com) pour le retoucher et que Claude peut mettre à jour. Le dossier 
 [`examples/`](examples/) contient un exemple par type de schéma.
 
