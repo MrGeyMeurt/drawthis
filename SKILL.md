@@ -52,6 +52,10 @@ Ne rien vérifier ni installer par avance. Si une commande échoue :
 
 ### 1. Cadrer
 
+Support : demander si le schéma va dans un document (A4 portrait), une diapo (16:9) ou les deux,
+sauf si la demande ou le contexte le dit déjà (README, doc du repo). À la mise à jour, garder le
+format du schéma. Pour les deux : recette « Deux supports » de la charte.
+
 Mode :
 - **Planification** (feature ou idée pas encore codée) → étape 2.
 - **Depuis le code** : lire le code (points d'entrée, appels entre modules, stockage, états) → étape 3.
@@ -110,3 +114,5 @@ Réponse courte, 4 lignes maximum :
 3. Dans un repo : proposer l'intégration en une ligne.
 
 Ne pas décrire le contenu du schéma (pas de tableau, pas d'explication des flèches) : le PNG suffit.
+Exception : si l'utilisateur demande une analyse ou une critique du schéma, y répondre sans cette
+limite de 4 lignes.
