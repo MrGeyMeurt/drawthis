@@ -64,6 +64,10 @@ Conventions transverses :
 - **« ✦ » en tête du titre** = étape ou composant réalisé par un modèle IA (garde la couleur de son type).
 - **Pointillés sur le bloc** = prévu, pas encore en place (+ badge « prévu » si ce n'est pas évident).
 - **Rouge en pointillés** = n'existe pas : manquant (devrait exister) ou retiré (matrice).
+- **Une décision du flux = un losange, jamais un post-it**, même pour tenir dans les 12-15 blocs
+  (au-delà, découper). Le post-it sert aux faits hors du flux : arrêt, limite, cas rare.
+- **Une routine réutilisée = un seul bloc.** Quand le schéma décrit du code (existant ou prévu), une
+  routine appelée depuis plusieurs endroits apparaît une seule fois, avec plusieurs flèches entrantes.
 
 ## Blocs
 
@@ -109,6 +113,10 @@ restent droits.
 - Ne jamais poser un texte sur une ligne de vie, une flèche ou un bord de cadre (`--check` le repère).
 
 ## Recettes par type
+
+**Deux supports** (document et diapo) : deux PNG, `<nom>-a4.png` disposé à la verticale et
+`<nom>-diapo.png` à l'horizontale, avec les mêmes blocs, textes, couleurs et liens ; seule la
+disposition change. Toujours les mettre à jour ensemble.
 
 **Workflow (vertical)** : colonne principale au centre ; branches (« oui » vers une action annexe) dans
 une colonne à droite ; boucle de retour par la gauche (`via=[(x_gauche, y_dep), (x_gauche, y_arr)]`).
