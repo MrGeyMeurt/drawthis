@@ -267,16 +267,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 let EX;
 try { EX = await import("https://esm.sh/@excalidraw/excalidraw@__V__?deps=react@18.3.1,react-dom@18.3.1"); }
 catch (e) { await post({ error: "bibliothèque Excalidraw non chargée (Internet ? esm.sh ?) : " + e }); throw e; }
-const NAMES = { 5: "Excalifont", 6: "Nunito" };
+const NAMES = { 3: "Cascadia", 5: "Excalifont", 6: "Nunito" };
 // 1. Charger les polices avec tous les caractères utiles (jeu de mesure + textes du schéma).
 const chars = [...new Set(job.charset + job.elements.filter(e => e.type === "text").map(e => e.text).join(""))]
   .filter(c => c !== "\\n").join("");
-const probe = EX.convertToExcalidrawElements([5, 6].map((f, i) =>
+const probe = EX.convertToExcalidrawElements([3, 5, 6].map((f, i) =>
   ({ type: "text", x: 0, y: i * 80, text: chars, fontSize: 20, fontFamily: f })));
 const svg = await EX.exportToSvg({ elements: probe, appState: { exportBackground: true }, files: null });
 document.getElementById("host").appendChild(svg);
 await document.fonts.ready; await wait(300);
-for (const f of [5, 6]) {
+for (const f of [3, 5, 6]) {
   await document.fonts.load(`100px ${NAMES[f]}`, chars);
   if (![...document.fonts].some(ff => ff.family.replace(/["']/g, "") === NAMES[f] && ff.status === "loaded"))
     { await post({ error: `police ${NAMES[f]} non chargée` }); throw new Error("fonts"); }
