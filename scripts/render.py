@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import base64
 import json
-import math
 import os
 import shutil
 import struct
@@ -37,7 +36,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from kit import cache_dir, text_width  # noqa: E402
+from kit import cache_dir, crossing, text_width  # noqa: E402
 
 EXCALIDRAW_VERSION = "0.18.0"
 STYLES = {"croquis": {"roughness": 1, "fontFamily": 5}, "classique": {"roughness": 0, "fontFamily": 6}}
@@ -100,20 +99,6 @@ def seg_hits_box(seg, box, m=2):
             if t0 > t1:
                 return False
     return True
-
-
-def crossing(s, t, m=2):
-    """Point où deux segments se croisent à plus de m px de leurs bouts (sinon ils se rejoignent), ou None."""
-    (ax, ay), (bx, by), (cx, cy), (dx, dy) = *s, *t
-    ux, uy, vx, vy = bx - ax, by - ay, dx - cx, dy - cy
-    den = ux * vy - uy * vx
-    if abs(den) < 1e-9:
-        return None
-    p, q = ((cx - ax) * vy - (cy - ay) * vx) / den, ((cx - ax) * uy - (cy - ay) * ux) / den
-    lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
-    if m < p * lu < lu - m and m < q * lv < lv - m:
-        return round(ax + p * ux), round(ay + p * uy)
-    return None
 
 
 def core(e):
