@@ -25,7 +25,7 @@ couleurs : ce fichier dit **quoi choisir**. `render.py --check` signale les coul
   seulement. Ex. « Game server: nightly backup », « Booking API: current → target »,
   « Weather sensors ». Pas de « How… », « What… », « …, and what… ». Sans
   cartouche (`header=False`, qui retire titre, sous-titre et date) quand le PNG est intégré à un
-  README ou à une doc qui porte déjà le titre.
+  README ou à une doc qui porte déjà le titre. `date=False` retire seulement la date (rendu final).
   **Légende**, centrée sous le contenu, dès qu'il y a plus de 3 couleurs ou des pointillés.
 
 ## Palette
@@ -80,7 +80,7 @@ Conventions transverses :
 | déclencheur, début/fin de workflow | `ellipse` | taille du rectangle × 1,4 |
 | décision | `diamond` | taille du rectangle × 1,8 ; question courte avec « ? », `\n` si > 12 caractères |
 | base de données, disque | `cylinder` | rectangle + 32 de haut ; `dashed=True` pour un disque prévu |
-| zone, machine qui héberge, frontière | `container` (pointillés gris) | autour des blocs, marge 30-40, nom en haut à gauche ; 2 niveaux max |
+| zone, machine qui héberge, frontière | `container` (pointillés gris) | autour des blocs, marge 30-40, nom en haut à gauche (`label_pos=` pour un autre coin si une flèche passe dessus) ; 2 niveaux max |
 | statut | `badge` | sous le bloc ; les cadres l'englobent |
 | remarque | `note` (post-it) | ligne de rappel pointillée vers le bloc concerné |
 | partie d'une structure | `zone` (teinte claire sans trait, titre 20, feuilles mono pleine largeur) | largeur commune `w=` par colonne ; feuille 44 de haut, plus haute pour un contenu lourd |
@@ -96,7 +96,7 @@ restent droits.
 
 - Le kit route les flèches : droites si alignées, sinon coudées à angle droit. `via=[...]` pour
   imposer un passage (boucles, contournements).
-- **Arrivées multiples sur un même bord** : écartées automatiquement. Au-delà de 3 arrivées,
+- **Arrivées multiples sur un même bord** : écartées et ordonnées automatiquement pour éviter les croisements. Au-delà de 3 arrivées,
   agrandir le bloc ou répartir sur un autre bord.
 - **Libellé à côté du trait, jamais dessus** : au-dessus d'un segment horizontal, à droite d'un
   segment vertical (à gauche pour une boucle de retour à gauche). Sur une flèche courte (< 60 px),
