@@ -227,18 +227,20 @@ class Diagram:
     def zone(self, title, color, items, cx, top, w=None, gap=10) -> Node:
         """Type Structure : zone teintée sans trait, titre en haut, feuilles pleine largeur empilées dessous.
         items : libellés (chasse fixe) ou (libellé, hauteur) ; « … » pour une répétition.
-        Placée par son centre horizontal `cx` et son bord HAUT `top` ; empiler avec `top=zone.bottom + 18`."""
+        Placée par son centre horizontal `cx` et son bord HAUT `top` ; empiler avec `top=zone.bottom + 18`.
+        `w` et les hauteurs sont des minimums, agrandis si le texte ne tient pas."""
         zbg, lbg = TINTS[color]
         items = [it if isinstance(it, tuple) else (it, 44) for it in items]
-        if w is None:
-            tw = max([text_width(title, TITLE)] + [text_width(lab, SUBT, MONO) for lab, _ in items])
-            w = max(320, tw + 2 * (20 + PAD_X))
-        h = 52 + sum(lh for _, lh in items) + gap * (len(items) - 1) + 20
+        items = [(lab, max(lh, text_height(lab, SUBT) + 24)) for lab, lh in items]
+        tw = max([text_width(title, TITLE)] + [text_width(lab, SUBT, MONO) for lab, _ in items])
+        w = max(w or 320, tw + 2 * (20 + PAD_X))
+        head = 27 + text_height(title, TITLE)
+        h = head + sum(lh for _, lh in items) + gap * (len(items) - 1) + 20
         g = self._id("g")
         el = self._el("rectangle", cx - w / 2, top, w, h, backgroundColor=zbg, strokeColor="transparent",
                       groupIds=[g], roundness={"type": 3})
         self.text(title, cx, top + 14, TITLE, group=g)
-        y = top + 52
+        y = top + head
         for lab, lh in items:
             self._el("rectangle", cx - w / 2 + 20, y, w - 40, lh, backgroundColor=lbg, strokeColor="transparent",
                      groupIds=[g], roundness={"type": 3})
