@@ -100,8 +100,9 @@ python3 <dossier du skill>/scripts/render.py <nom>.gen.py --check
 python3 <dossier du skill>/scripts/render.py <nom>.gen.py --out docs/diagrams/<nom>.png
 ```
 
-1. `--check` : corriger toute erreur ; traiter chaque avertissement (chevauchement, texte trop
-   large, texte posé sur un trait, pointes entassées, couleur hors charte) sauf s'il est voulu.
+1. `--check` : corriger toute erreur ; traiter chaque avertissement (chevauchement, croisement,
+   flèche à travers un bloc ou un post-it, texte trop large, texte posé sur un trait, pointes
+   entassées, couleur hors charte) sauf s'il est voulu.
 2. Rendu, puis **ouvrir le PNG avec l'outil de lecture d'image et le regarder vraiment** :
    lisibilité, flèches qui traversent, éléments collés, équilibre, sens de lecture.
 3. Corriger le générateur, relancer. 3 itérations maximum ; s'il reste un défaut, le dire.

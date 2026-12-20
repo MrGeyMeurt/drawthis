@@ -23,6 +23,10 @@ tourne avec le kit de la version installée. Ne jamais retirer ni renommer un pa
 fonction du kit, seulement en ajouter. Un changement de rendu s'applique aussi aux anciens schémas
 dès qu'ils sont re-rendus.
 
+## Tests
+
+`python -m unittest discover tests` : contrôles de `--check`, sans navigateur ni Internet.
+
 ## Arborescence
 
 ```
@@ -30,6 +34,7 @@ dès qu'ils sont re-rendus.
 SKILL.md             déroulé suivi par Claude
 references/          charte visuelle, API du kit
 examples/            un générateur par type de schéma
+tests/               tests de `--check`
 scripts/
 ├── kit.py           fonctions de dessin (bibliothèque standard)
 ├── render.py        validation + rendu avec le navigateur installé
