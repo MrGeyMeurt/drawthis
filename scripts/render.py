@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
 import shutil
 import struct
@@ -101,6 +102,28 @@ def seg_hits_box(seg, box, m=2):
     return True
 
 
+def crossing(s, t, m=2):
+    """Point où deux segments se croisent à plus de m px de leurs bouts (sinon ils se rejoignent), ou None."""
+    (ax, ay), (bx, by), (cx, cy), (dx, dy) = *s, *t
+    ux, uy, vx, vy = bx - ax, by - ay, dx - cx, dy - cy
+    den = ux * vy - uy * vx
+    if abs(den) < 1e-9:
+        return None
+    p, q = ((cx - ax) * vy - (cy - ay) * vx) / den, ((cx - ax) * uy - (cy - ay) * ux) / den
+    lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+    if m < p * lu < lu - m and m < q * lv < lv - m:
+        return round(ax + p * ux), round(ay + p * uy)
+    return None
+
+
+def core(e):
+    """Rectangle inscrit dans la forme : les coins vides d'un losange ou d'une ellipse ne comptent pas."""
+    k = {"diamond": 0.5, "ellipse": 0.7}.get(e["type"], 1)
+    x0, y0, x1, y1 = bbox(e)
+    mx, my = (x1 - x0) * (1 - k) / 2, (y1 - y0) * (1 - k) / 2
+    return x0 + mx, y0 + my, x1 - mx, y1 - my
+
+
 def validate(data):
     errors, warnings = [], []
     els = [e for e in data["elements"] if not e.get("isDeleted")]
@@ -140,7 +163,8 @@ def validate(data):
             groups.setdefault(g, []).append(e)
     nodes = [e for e in els if e["type"] in SHAPES and e.get("backgroundColor", "transparent") != "transparent"
              and e.get("width", 0) >= 60 and e.get("height", 0) >= 40]
-    n_blocks = len({(e.get("groupIds") or [e["id"]])[0] for e in nodes})
+    n_blocks = len({(e.get("groupIds") or [e["id"]])[0] for e in nodes
+                    if e.get("strokeColor") != "#fab005"})   # post-it exclus ; badges déjà trop petits
     if n_blocks > MAX_NODES:
         warnings.append(f"{n_blocks} blocs : au-delà de {MAX_NODES}, découper en vue d'ensemble + détails")
     for i, a in enumerate(nodes):
@@ -167,6 +191,19 @@ def validate(data):
                 if any(seg_hits_box(s, bbox(t)) for s in segments(l)):
                     warnings.append(f"texte « {t['text'][:30]} » posé sur {l['type']} {l['id']}")
                     break
+    arrows = [e for e in els if e["type"] == "arrow"]
+    leaders = [e for e in els if e["type"] == "line" and e.get("strokeStyle") == "dotted"]
+    for i, a in enumerate(arrows):
+        for n in nodes:
+            if any(seg_hits_box(s, core(n)) for s in segments(a)):
+                title = next((t["text"] for g in n.get("groupIds") or [] for t in groups[g] if t["type"] == "text"), n["id"])
+                warnings.append(f"flèche {a['id']} traverse « {' '.join(title.split())[:30]} »")
+        for b in arrows[i + 1:] + leaders:
+            at = next((p for s in segments(a) for t in segments(b) if (p := crossing(s, t))), None)
+            if at:
+                what = f"flèches {a['id']} et {b['id']} se croisent" if b["type"] == "arrow" else \
+                    f"ligne de rappel {b['id']} coupe la flèche {a['id']}"
+                warnings.append(f"{what} en {at}")
     ends = {}
     for e in els:
         if e["type"] == "arrow" and e.get("endBinding") and e.get("points"):
