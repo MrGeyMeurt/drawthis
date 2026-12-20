@@ -13,13 +13,15 @@ d = Diagram("Titre", lang="fr"|"en", style="croquis", subtitle=None)   # cartouc
 n = d.block(titre, sous_titre, couleur, cx, cy, shape="rect"|"ellipse"|"diamond"|"cylinder",
             dashed=False, w=None, h=None)           # placé par son CENTRE, taille calculée
 Diagram.size_for(titre, sous_titre, shape)           # (w, h) avant placement, pour aligner
-d.container(nom, [blocs ou cadres], pad=30)          # cadre pointillé autour des blocs (+ badges)
+d.container(nom, [blocs ou cadres], pad=30, mono=False)   # cadre pointillé autour des blocs (+ badges)
 d.badge(bloc, texte, couleur)                        # statut sous un bloc
 d.note(texte, x, y) ; d.leader((x1, y1), (x2, y2))   # post-it + ligne de rappel
 d.num(cx, cy, n) ; d.start(cx, cy) ; d.end(cx, cy)
 d.arrow(a, b, sides=("right", "left"), via=[(x, y)], color="noir", dashed=False,
         label="oui", label_at=(x, y))               # a, b : blocs, cadres ou points
-d.text(s, x, y, taille, couleur, align="center"|"left")   # x = centre si center
+d.text(s, x, y, taille, couleur, align="center"|"left", mono=False)   # x = centre si center
+# structure
+z = d.zone(titre, couleur, ["feuille", ("feuille haute", 100), "…"], cx, haut, w=None)   # empiler : haut = z.bottom + 18
 # séquence
 d.actor(nom, cx) ; ps = d.participants([...], x0=, gap=, colors=[...])
 d.lifelines([...], y_bas) ; d.message(a, b, y, libellé, reply=False, dx=0)
@@ -51,7 +53,8 @@ corrections que de gain : on garde les éléments complets produits par le kit.
 
 ## Corriger un fichier à la main
 
-- Champs d'un texte : `text` et `originalText` identiques, `fontSize`, `fontFamily: 5`,
+- Champs d'un texte : `text` et `originalText` identiques, `fontSize`, `fontFamily: 5`
+  (`3` = chasse fixe, gardée par `render.py` quel que soit le style),
   `textAlign`, `lineHeight: 1.25`, `containerId: null`.
 - Flèche : `x, y` = premier point absolu, `points` relatifs, `startBinding` / `endBinding`
   `{elementId, focus: 0, gap: 8}`, et la flèche listée dans `boundElements` des formes reliées.

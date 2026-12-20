@@ -1,6 +1,6 @@
 ---
 name: drawthis
-description: Crée ou met à jour des schémas présentables au style Excalidraw (workflow, architecture, cycle de vie, infra/homelab, séquence, matrice actuel → cible), livrés en un seul PNG, depuis du code existant ou en planifiant une feature. À utiliser dès qu'un schéma, un diagramme, un flowchart, une archi ou une infra est demandé, et à proposer en une ligne à la fin d'un brainstorm ou d'un grilling quand l'idée comporte un déroulé, des états, des composants ou une infra. Pas pour un Mermaid, sauf demande explicite.
+description: Crée ou met à jour des schémas présentables au style Excalidraw (workflow, architecture, cycle de vie, infra/homelab, séquence, matrice actuel → cible, structure), livrés en un seul PNG, depuis du code existant ou en planifiant une feature. À utiliser dès qu'un schéma, un diagramme, un flowchart, une archi ou une infra est demandé, et à proposer en une ligne à la fin d'un brainstorm ou d'un grilling quand l'idée comporte un déroulé, des états, des composants ou une infra. Pas pour un Mermaid, sauf demande explicite.
 ---
 
 # drawthis — schémas Excalidraw
@@ -58,7 +58,7 @@ Mode :
 - **Mise à jour** : `render.py <schéma>.png --extract` affiche le chemin du générateur extrait ;
   le modifier en gardant disposition, langue et style → étape 5 (même `--out` que le PNG d'origine).
 
-Type : workflow, architecture, cycle de vie, infra, séquence ou matrice (voir la charte).
+Type : workflow, architecture, cycle de vie, infra, séquence, matrice ou structure (voir la charte).
 
 ### 2. Interview (mode planification)
 

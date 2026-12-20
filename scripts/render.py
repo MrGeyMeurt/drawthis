@@ -47,7 +47,10 @@ CHARSET = ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 "
            "àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒÆñÑß")
 
 PALETTE_BG = {"#e9ecef", "#ffffff", "#a5d8ff", "#ffec99", "#b2f2bb", "#d0bfff", "#ffc9c9", "#fff3bf",
-              "#1e1e1e", "transparent"}
+              "#1e1e1e", "transparent",
+              # teintes du type Structure (kit TINTS)
+              "#f8f9fa", "#e7f5ff", "#d0ebff", "#f3f0ff", "#e5dbff", "#fff9db", "#ebfbee", "#d3f9d8",
+              "#fff5f5", "#ffe3e3"}
 PALETTE_STROKE = {"#868e96", "#1e1e1e", "#1971c2", "#f08c00", "#2f9e44", "#6741d9", "#e03131", "#fab005",
                   "#495057", "#e8590c", "#ffffff", "transparent"}
 SHAPES = {"rectangle", "ellipse", "diamond"}
@@ -181,7 +184,8 @@ def apply_style(data, style):
     s = STYLES[style]
     for e in data["elements"]:
         if e.get("type") == "text":
-            e["fontFamily"] = s["fontFamily"]
+            if e.get("fontFamily") != 3:   # chasse fixe (kit MONO) gardée dans les deux styles
+                e["fontFamily"] = s["fontFamily"]
         elif e.get("type") in SHAPES | {"arrow", "line"} or "roughness" in e:
             e["roughness"] = s["roughness"]
     data.setdefault("x-diagram", {})["style"] = style
@@ -263,16 +267,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 let EX;
 try { EX = await import("https://esm.sh/@excalidraw/excalidraw@__V__?deps=react@18.3.1,react-dom@18.3.1"); }
 catch (e) { await post({ error: "bibliothèque Excalidraw non chargée (Internet ? esm.sh ?) : " + e }); throw e; }
-const NAMES = { 5: "Excalifont", 6: "Nunito" };
+const NAMES = { 3: "Cascadia", 5: "Excalifont", 6: "Nunito" };
 // 1. Charger les polices avec tous les caractères utiles (jeu de mesure + textes du schéma).
 const chars = [...new Set(job.charset + job.elements.filter(e => e.type === "text").map(e => e.text).join(""))]
   .filter(c => c !== "\\n").join("");
-const probe = EX.convertToExcalidrawElements([5, 6].map((f, i) =>
+const probe = EX.convertToExcalidrawElements([3, 5, 6].map((f, i) =>
   ({ type: "text", x: 0, y: i * 80, text: chars, fontSize: 20, fontFamily: f })));
 const svg = await EX.exportToSvg({ elements: probe, appState: { exportBackground: true }, files: null });
 document.getElementById("host").appendChild(svg);
 await document.fonts.ready; await wait(300);
-for (const f of [5, 6]) {
+for (const f of [3, 5, 6]) {
   await document.fonts.load(`100px ${NAMES[f]}`, chars);
   if (![...document.fonts].some(ff => ff.family.replace(/["']/g, "") === NAMES[f] && ff.status === "loaded"))
     { await post({ error: `police ${NAMES[f]} non chargée` }); throw new Error("fonts"); }
