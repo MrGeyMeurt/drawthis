@@ -34,8 +34,13 @@ COLORS = {  # nom : (fond, trait)
     "violet": ("#d0bfff", "#6741d9"), "jaune": ("#ffec99", "#f08c00"), "vert": ("#b2f2bb", "#2f9e44"),
     "rouge": ("#ffc9c9", "#e03131"), "note": ("#fff3bf", "#fab005"),
 }
+TINTS = {  # type « Structure » : nom : (zone, feuille), teintes claires sans trait
+    "gris": ("#f8f9fa", "#e9ecef"), "bleu": ("#e7f5ff", "#d0ebff"), "violet": ("#f3f0ff", "#e5dbff"),
+    "jaune": ("#fff9db", "#fff3bf"), "vert": ("#ebfbee", "#d3f9d8"), "rouge": ("#fff5f5", "#ffe3e3"),
+}
 LINKS = {"noir": INK, "gris": FRAME, "bleu": "#1971c2", "orange": "#e8590c", "rouge": "#e03131", "vert": "#2f9e44"}
 FONT = 5            # Excalifont ; le style (croquis/classique) est appliqué par render.py
+MONO = 3            # Cascadia : identifiants techniques, gardée quel que soit le style
 SHAPE_W, LINK_W = 1, 1.5
 GAP = 8             # distance flèche / forme
 MIN_W, PAD_X, PAD_Y = 160, 24, 14
@@ -72,6 +77,8 @@ def _metrics():
 
 def text_width(s: str, size: float, font: int = FONT) -> float:
     """Largeur mesurée (metrics.json) de la ligne la plus longue."""
+    if font == MONO:   # chasse fixe : même avance pour tous les caractères
+        return max(len(line) for line in s.split("\n")) * 0.6 * size
     m = _metrics().get(str(font), {"default": 0.52, "chars": {}})
     ch, dflt = m.get("chars", {}), m.get("default", 0.52)
     return max(sum(ch.get(c, dflt) for c in line) * size for line in s.split("\n"))
@@ -138,12 +145,14 @@ class Diagram:
             self.content.append(e)
         return e
 
-    def text(self, s, x, y, size=SUBT, color=INK, align="center", group=None, content=True):
-        """Texte libre. align=center : x est le CENTRE ; align=left : x est le bord gauche. y = haut."""
-        w, h = text_width(s, size), text_height(s, size)
+    def text(self, s, x, y, size=SUBT, color=INK, align="center", group=None, content=True, mono=False):
+        """Texte libre. align=center : x est le CENTRE ; align=left : x est le bord gauche. y = haut.
+        mono=True : police à chasse fixe (identifiant, chemin, commande)."""
+        font = MONO if mono else FONT
+        w, h = text_width(s, size, font), text_height(s, size)
         tx = x - w / 2 if align == "center" else x
         return self._el("text", tx, y, w, h, content=content, text=s, originalText=s, fontSize=size,
-                        fontFamily=FONT, textAlign=align, verticalAlign="top", strokeColor=color,
+                        fontFamily=font, textAlign=align, verticalAlign="top", strokeColor=color,
                         lineHeight=1.25, containerId=None, autoResize=True,
                         groupIds=[group] if group else [])
 
@@ -199,20 +208,45 @@ class Diagram:
         self._labels(cx, cy, title, sub, g)
         return Node(el["id"], shape, x, y, w, h)
 
-    def container(self, label, nodes=None, box=None, pad=30, head=44, color=FRAME) -> Node:
-        """Cadre en pointillés autour de `nodes` (marges auto) ou de `box`=(x, y, w, h). Nom en haut à gauche."""
+    def container(self, label, nodes=None, box=None, pad=30, head=44, color=FRAME, mono=False) -> Node:
+        """Cadre en pointillés autour de `nodes` (marges auto) ou de `box`=(x, y, w, h). Nom en haut à gauche.
+        mono=True : nom en chasse fixe (type Structure)."""
         if nodes:
             x0 = min(n.left for n in nodes) - pad
             y0 = min(n.top for n in nodes) - head
             x1 = max(n.right for n in nodes) + pad
             y1 = max(getattr(n, "badge_bottom", n.bottom) for n in nodes) + pad
-            x1 = max(x1, x0 + text_width(label, SUBT) + 2 * 16)
+            x1 = max(x1, x0 + text_width(label, SUBT, MONO if mono else FONT) + 2 * 16)
             box = (x0, y0, x1 - x0, y1 - y0)
         x, y, w, h = box
         el = self._el("rectangle", x, y, w, h, strokeColor=color, strokeStyle="dashed", strokeWidth=1,
                       roundness={"type": 3})
-        self.text(label, x + 16, y + 12, SUBT, color, align="left")
+        self.text(label, x + 16, y + 12, SUBT, color, align="left", mono=mono)
         return Node(el["id"], "container", x, y, w, h)
+
+    def zone(self, title, color, items, cx, top, w=None, gap=10) -> Node:
+        """Type Structure : zone teintée sans trait, titre en haut, feuilles pleine largeur empilées dessous.
+        items : libellés (chasse fixe) ou (libellé, hauteur) ; « … » pour une répétition.
+        Placée par son centre horizontal `cx` et son bord HAUT `top` ; empiler avec `top=zone.bottom + 18`.
+        `w` et les hauteurs sont des minimums, agrandis si le texte ne tient pas."""
+        zbg, lbg = TINTS[color]
+        items = [it if isinstance(it, tuple) else (it, 44) for it in items]
+        items = [(lab, max(lh, text_height(lab, SUBT) + 24)) for lab, lh in items]
+        tw = max([text_width(title, TITLE)] + [text_width(lab, SUBT, MONO) for lab, _ in items])
+        w = max(w or 320, tw + 2 * (20 + PAD_X))
+        head = 27 + text_height(title, TITLE)
+        h = head + sum(lh for _, lh in items) + gap * (len(items) - 1) + 20
+        g = self._id("g")
+        el = self._el("rectangle", cx - w / 2, top, w, h, backgroundColor=zbg, strokeColor="transparent",
+                      groupIds=[g], roundness={"type": 3})
+        self.text(title, cx, top + 14, TITLE, group=g)
+        y = top + head
+        for lab, lh in items:
+            self._el("rectangle", cx - w / 2 + 20, y, w - 40, lh, backgroundColor=lbg, strokeColor="transparent",
+                     groupIds=[g], roundness={"type": 3})
+            self.text(lab, cx, y + lh / 2 - text_height(lab, SUBT) / 2, SUBT, SUB, group=g, mono=True)
+            y += lh + gap
+        return Node(el["id"], "zone", cx - w / 2, top, w, h)
 
     def badge(self, node: Node, label, color, gap=14) -> Node:
         """Petite étiquette de statut centrée sous un bloc."""

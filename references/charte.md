@@ -6,11 +6,11 @@ couleurs : ce fichier dit **quoi choisir**. `render.py --check` signale les coul
 ## Principes
 
 - **Un schéma = une question** : comment ça se déroule / qui parle à qui / quels états / quelle infra /
-  quels échanges dans le temps / qu'est-ce qui change.
+  quels échanges dans le temps / qu'est-ce qui change / de quoi c'est fait.
 - **≤ 12-15 blocs.** Au-delà : une vue d'ensemble + des schémas de détail.
 - **Une couleur par type de bloc**, fixée par le tableau du type de schéma ci-dessous, expliquée dans
   la légende. La couleur ne porte jamais seule le sens : forme, pointillés ou « ✦ » la doublent.
-- **Sens de lecture** : workflow et cycle de vie long → haut en bas ; architecture, infra, cycle de
+- **Sens de lecture** : workflow, cycle de vie long et structure → haut en bas ; architecture, infra, cycle de
   vie court, matrice → gauche à droite. « En paysage » / « à la verticale » sur demande.
 - **Cartouche** par défaut : titre 28 centré au-dessus du contenu, sous-titre facultatif 16 gris
   juste en dessous, et « Mis à jour le 3 déc. 2026 » (en : « Updated Dec 3, 2026 »)
@@ -45,6 +45,8 @@ Texte `#1e1e1e`, sous-titres et libellés `#495057`, cadres et éléments prévu
 Liens colorés (kit `color=`) : `noir`, `gris` (prévu), `bleu` (boucle, premier réseau), `orange`
 (second réseau, sauvegarde), `rouge` (relance après erreur), `vert`.
 Fond du schéma : toujours blanc (jamais transparent).
+Type Structure seulement : teintes claires sans trait (kit `TINTS`), zone = teinte la plus claire,
+feuille = un cran plus soutenue, pour `gris`, `bleu`, `violet`, `jaune`, `vert`, `rouge`.
 
 ## Couleurs par type de schéma
 
@@ -55,6 +57,7 @@ Fond du schéma : toujours blanc (jamais transparent).
 | **Infra / homelab** | appareil, utilisateur `gris` · service hébergé `violet` · passerelle, externe `blanc` · disque interne `bleu` · disque externe ou distant `violet` |
 | **Cycle de vie** | état initial `gris` · actif `bleu` · en attente / pause `jaune` · erreur `rouge` · terminé `vert` · point plein = début, double cercle = fin |
 | **Séquence** | acteur humain en bonhomme · composant `blanc` · stockage `violet` · déclencheur `gris` |
+| **Structure** | une couleur par type de partie, la même partout dans le schéma (ex. dépendances `violet`, code `bleu`) ; `gris` pour la base ou l'en-tête |
 | **Écart / matrice** (actuel → cible) | actuel `gris` · gardé `vert` · modifié `jaune` · nouveau `bleu` · retiré `rouge` en pointillés |
 
 Statuts (badges sous le bloc) : bon état `vert` (« chiffré »), problème `rouge` (« non chiffré »,
@@ -76,6 +79,7 @@ Conventions transverses :
 | zone, machine qui héberge, frontière | `container` (pointillés gris) | autour des blocs, marge 30-40, nom en haut à gauche ; 2 niveaux max |
 | statut | `badge` | sous le bloc ; les cadres l'englobent |
 | remarque | `note` (post-it) | ligne de rappel pointillée vers le bloc concerné |
+| partie d'une structure | `zone` (teinte claire sans trait, titre 20, feuilles mono pleine largeur) | largeur commune `w=` par colonne ; feuille 44 de haut, plus haute pour un contenu lourd |
 | ordre d'étapes | `num` (pastille noire) | contre la flèche, quand l'ordre n'est pas évident |
 
 Texte : titre de bloc 20 noir (1 à 3 mots), sous-titre 16 gris (techno, rôle ou détail court).
@@ -130,6 +134,17 @@ pointillés, nommés dans la légende ; pas d'IP, de nom d'hôte ou de secret sa
 condition entre crochets, placés avant la première ligne de vie du cadre ; `separator` pour les
 branches d'un `alt`. Ordonner les participants pour que les messages fréquents soient voisins ; un
 libellé ne doit pas dépasser la ligne de vie suivante.
+
+**Structure** (« de quoi c'est fait ») : format de fichier ou de paquet, requête, image Docker,
+page, monorepo, config. Pas de flèches : l'imbrication dit « contient », l'ordre de haut en bas
+dit « vient avant ». Cadres en pointillés (`container(..., mono=True)`) = frontière physique
+(fichier, segment, étape) ; zones (`zone`) = parties, empilées avec 18 d'écart ; feuilles en
+chasse fixe = identifiants tels qu'écrits dans le code (« … » pour une répétition). Exception aux
+2 niveaux de cadres : cadre > zone > feuilles est permis. La hauteur d'une feuille peut suggérer
+un poids, à l'intérieur d'un même cadre seulement : ne jamais comparer la hauteur totale de deux
+colonnes. Comparaison actuel → cible : deux colonnes côte à côte, titre de colonne 24, mêmes
+couleurs des deux côtés ; un passage entre cadres s'écrit en mono gris 14 entre eux, pas en
+flèche. Pas de légende : les titres des zones suffisent. Style `classique` conseillé.
 
 **Écart / matrice** : première colonne = noms des lignes (texte 20, aligné à gauche), en-têtes de
 colonnes (« Aujourd'hui », « Cible »), cellules de même largeur (calculée sur le texte le plus long),
