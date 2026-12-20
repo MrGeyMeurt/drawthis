@@ -9,13 +9,14 @@ corriger un fichier existant ou comprendre un avertissement de `render.py --chec
 
 ```python
 from kit import Diagram
-d = Diagram("Titre", lang="fr"|"en", style="croquis", subtitle=None)   # cartouche placé à save() : titre centré + sous-titre, date en pied ; header=False pour l'omettre
+d = Diagram("Titre", lang="fr"|"en", style="croquis", subtitle=None, date=None)   # cartouche placé à save() : titre centré + sous-titre, date en pied ; header=False pour l'omettre
 n = d.block(titre, sous_titre, couleur, cx, cy, shape="rect"|"ellipse"|"diamond"|"cylinder",
             dashed=False, w=None, h=None)           # placé par son CENTRE, taille calculée
 Diagram.size_for(titre, sous_titre, shape)           # (w, h) avant placement, pour aligner
-d.container(nom, [blocs ou cadres], pad=30, mono=False)   # cadre pointillé autour des blocs (+ badges)
+d.container(nom, [blocs ou cadres], pad=30, mono=False, label_pos="top-left")   # cadre pointillé autour des blocs (+ badges) ; nom : top|bottom-left|right
 d.badge(bloc, texte, couleur)                        # statut sous un bloc
 d.note(texte, x, y) ; d.leader((x1, y1), (x2, y2))   # post-it + ligne de rappel
+d.point(bloc, "bottom-right")                         # point du bord (coin ou côté), pour leader ou arrow
 d.num(cx, cy, n) ; d.start(cx, cy) ; d.end(cx, cy)
 d.arrow(a, b, sides=("right", "left"), via=[(x, y)], color="noir", dashed=False,
         label="oui", label_at=(x, y))               # a, b : blocs, cadres ou points
