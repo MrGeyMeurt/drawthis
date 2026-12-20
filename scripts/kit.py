@@ -23,7 +23,9 @@ Voir examples/*.gen.py pour des schémas complets.
 from __future__ import annotations
 
 import datetime as _dt
+import itertools
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -88,6 +90,20 @@ def text_height(s: str, size: float) -> float:
     return size * 1.25 * (s.count("\n") + 1)
 
 
+def crossing(s, t, m=2):
+    """Point où deux segments se croisent à plus de m px de leurs bouts (sinon ils se rejoignent), ou None."""
+    (ax, ay), (bx, by), (cx, cy), (dx, dy) = *s, *t
+    ux, uy, vx, vy = bx - ax, by - ay, dx - cx, dy - cy
+    den = ux * vy - uy * vx
+    if abs(den) < 1e-9:
+        return None
+    p, q = ((cx - ax) * vy - (cy - ay) * vx) / den, ((cx - ax) * uy - (cy - ay) * ux) / den
+    lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+    if m < p * lu < lu - m and m < q * lv < lv - m:
+        return round(ax + p * ux), round(ay + p * uy)
+    return None
+
+
 class Node:
     """Bloc placé. Coordonnées utiles : x, y, w, h, cx, cy, left, right, top, bottom."""
 
@@ -115,12 +131,13 @@ class Node:
 
 
 _NORMAL = {"left": (-1, 0), "right": (1, 0), "top": (0, -1), "bottom": (0, 1)}
+CORNERS = {"top-left": (-1, -1), "top-right": (1, -1), "bottom-left": (-1, 1), "bottom-right": (1, 1)}
 
 
 class Diagram:
-    def __init__(self, title: str, lang: str = "fr", date: str | None = None, subtitle: str | None = None,
+    def __init__(self, title: str, lang: str = "fr", date: str | bool | None = None, subtitle: str | None = None,
                  style: str = "croquis", header: bool = True):
-        """style : "croquis" (défaut) ou "classique" ; lang : "fr" ou "en"."""
+        """style : "croquis" (défaut) ou "classique" ; lang : "fr" ou "en" ; date=False : sans date."""
         self.els, self.n, self.seed = [], 0, 1000
         self.title, self.lang, self.style = title, lang, style
         self.arrows = []        # flèches en attente (routées à save())
@@ -208,20 +225,27 @@ class Diagram:
         self._labels(cx, cy, title, sub, g)
         return Node(el["id"], shape, x, y, w, h)
 
-    def container(self, label, nodes=None, box=None, pad=30, head=44, color=FRAME, mono=False) -> Node:
-        """Cadre en pointillés autour de `nodes` (marges auto) ou de `box`=(x, y, w, h). Nom en haut à gauche.
-        mono=True : nom en chasse fixe (type Structure)."""
+    def container(self, label, nodes=None, box=None, pad=30, head=44, color=FRAME, mono=False,
+                  label_pos="top-left") -> Node:
+        """Cadre en pointillés autour de `nodes` (marges auto) ou de `box`=(x, y, w, h).
+        mono=True : nom en chasse fixe (type Structure).
+        label_pos : coin du nom, top-left | top-right | bottom-left | bottom-right."""
+        if label_pos not in CORNERS:
+            raise ValueError(f"label_pos inconnu : {label_pos} (choix : {', '.join(CORNERS)})")
+        sx, sy = CORNERS[label_pos]
+        lw = text_width(label, SUBT, MONO if mono else FONT)
         if nodes:
             x0 = min(n.left for n in nodes) - pad
-            y0 = min(n.top for n in nodes) - head
+            y0 = min(n.top for n in nodes) - (head if sy < 0 else pad)
             x1 = max(n.right for n in nodes) + pad
-            y1 = max(getattr(n, "badge_bottom", n.bottom) for n in nodes) + pad
-            x1 = max(x1, x0 + text_width(label, SUBT, MONO if mono else FONT) + 2 * 16)
+            y1 = max(getattr(n, "badge_bottom", n.bottom) for n in nodes) + (pad if sy < 0 else head)
+            x1 = max(x1, x0 + lw + 2 * 16)
             box = (x0, y0, x1 - x0, y1 - y0)
         x, y, w, h = box
         el = self._el("rectangle", x, y, w, h, strokeColor=color, strokeStyle="dashed", strokeWidth=1,
                       roundness={"type": 3})
-        self.text(label, x + 16, y + 12, SUBT, color, align="left", mono=mono)
+        self.text(label, x + 16 if sx < 0 else x + w - 16 - lw, y + 12 if sy < 0 else y + h - 12 - text_height(label, SUBT),
+                  SUBT, color, align="left", mono=mono)
         return Node(el["id"], "container", x, y, w, h)
 
     def zone(self, title, color, items, cx, top, w=None, gap=10) -> Node:
@@ -286,6 +310,22 @@ class Diagram:
         self._el("ellipse", cx - 7, cy - 7, 14, 14, backgroundColor=INK, strokeColor=INK, roundness={"type": 2})
         return Node(el["id"], "dot", cx - 13, cy - 13, 26, 26)
 
+    @staticmethod
+    def point(node: Node, where):
+        """Point du bord d'un bloc : left | right | top | bottom, ou un coin (« bottom-right »…),
+        pris sur le tracé réel du losange, de l'ellipse et du cylindre."""
+        if where not in CORNERS:
+            return node.side_point(where)
+        sx, sy = CORNERS[where]
+        if node.shape == "diamond":
+            return node.cx + sx * node.w / 4, node.cy + sy * node.h / 4
+        k = math.sqrt(0.5)
+        if node.shape in ("ellipse", "dot"):
+            return node.cx + sx * k * node.w / 2, node.cy + sy * k * node.h / 2
+        if node.shape == "cylinder":   # couvercle et fond : ellipses de 16 de demi-hauteur
+            return node.cx + sx * k * node.w / 2, node.cy + sy * (node.h / 2 - 16 + 16 * k)
+        return node.cx + sx * node.w / 2, node.cy + sy * node.h / 2
+
     def leader(self, a, b):
         """Ligne de rappel pointillée (post-it → bloc). a, b : points (x, y)."""
         (x1, y1), (x2, y2) = a, b
@@ -311,6 +351,47 @@ class Diagram:
         self.arrows.append(spec)
         return spec
 
+    @staticmethod
+    def _path(s):
+        """Points de passage d'une flèche, d'un bout à l'autre."""
+        pts, via = [], [tuple(p) for p in s["via"]]
+        for end, node, side in (("a", s["a"], s["sides"][0]), ("b", s["b"], s["sides"][1])):
+            if isinstance(node, Node):
+                px, py = node.side_point(side, s.get("t_" + end, 0.5))
+                nx, ny = _NORMAL[side]
+                pts.append((px + nx * GAP, py + ny * GAP))
+                if via:   # coude aligné sur le milieu du bord : il suit l'arrivée écartée, l'angle reste droit
+                    i = 0 if end == "a" else -1
+                    if side in ("left", "right") and abs(via[i][1] - node.cy) < 1:
+                        via[i] = (via[i][0], py)
+                    elif side in ("top", "bottom") and abs(via[i][0] - node.cx) < 1:
+                        via[i] = (px, via[i][1])
+            else:
+                pts.append(tuple(node))
+        p0, p1 = pts
+        if via:
+            return [p0, *via, p1]
+        sa, sb = s["sides"]
+        if abs(p0[0] - p1[0]) < 1 or abs(p0[1] - p1[1]) < 1:
+            return [p0, p1]
+        if sa in ("left", "right") and sb in ("left", "right"):
+            mx = (p0[0] + p1[0]) / 2
+            return [p0, (mx, p0[1]), (mx, p1[1]), p1]
+        if sa in ("top", "bottom") and sb in ("top", "bottom"):
+            my = (p0[1] + p1[1]) / 2
+            return [p0, (p0[0], my), (p1[0], my), p1]
+        if sa in ("left", "right"):
+            return [p0, (p1[0], p0[1]), p1]
+        return [p0, (p0[0], p1[1]), p1]
+
+    def _crossings(self, lst):
+        """Nombre de flèches du dessin coupées par celles de `lst`."""
+        mine = [s for s, _ in lst]
+        paths = {id(s): self._path(s) for s in self.arrows}
+        segs = {k: list(zip(p, p[1:])) for k, p in paths.items()}
+        return sum(any(crossing(u, v) for u in segs[id(s)] for v in segs[id(o)])
+                   for s in mine for o in self.arrows if o is not s)
+
     def _route(self):
         slots = {}
         for s in self.arrows:
@@ -327,31 +408,15 @@ class Diagram:
                 return p[1] if side in ("left", "right") else p[0]
             for i, item in enumerate(sorted(lst, key=other)):
                 item[0]["t_" + item[1]] = (i + 1) / (n + 1) if n > 1 else 0.5
+        for lst in slots.values():   # cet ordre croise encore des flèches : garder celui qui en croise le moins
+            if 1 < len(lst) <= 5 and self._crossings(lst):
+                def place(ts):
+                    for (s, end), t in zip(lst, ts):
+                        s["t_" + end] = t
+                    return self._crossings(lst)
+                place(min(itertools.permutations([s["t_" + end] for s, end in lst]), key=place))
         for s in self.arrows:
-            pts = []
-            for end, node, side in (("a", s["a"], s["sides"][0]), ("b", s["b"], s["sides"][1])):
-                if isinstance(node, Node):
-                    px, py = node.side_point(side, s.get("t_" + end, 0.5))
-                    nx, ny = _NORMAL[side]
-                    pts.append((px + nx * GAP, py + ny * GAP))
-                else:
-                    pts.append(tuple(node))
-            p0, p1 = pts
-            path = [p0, *s["via"], p1]
-            if not s["via"]:
-                sa, sb = s["sides"]
-                if abs(p0[0] - p1[0]) < 1 or abs(p0[1] - p1[1]) < 1:
-                    path = [p0, p1]
-                elif sa in ("left", "right") and sb in ("left", "right"):
-                    mx = (p0[0] + p1[0]) / 2
-                    path = [p0, (mx, p0[1]), (mx, p1[1]), p1]
-                elif sa in ("top", "bottom") and sb in ("top", "bottom"):
-                    my = (p0[1] + p1[1]) / 2
-                    path = [p0, (p0[0], my), (p1[0], my), p1]
-                elif sa in ("left", "right"):
-                    path = [p0, (p1[0], p0[1]), p1]
-                else:
-                    path = [p0, (p0[0], p1[1]), p1]
+            path = self._path(s)
             x0, y0 = path[0]
             rel = [[round(px - x0, 2), round(py - y0, 2)] for px, py in path]
             xs, ys = [p[0] for p in rel], [p[1] for p in rel]
@@ -500,6 +565,8 @@ class Diagram:
         self.text(self.title, cx, top, 28, INK, content=False)
         if self.subtitle:
             self.text(self.subtitle, cx, top + th + 6, SUBT, SUB, content=False)
+        if self.date is False:
+            return
         t = _dt.date.today()   # mois en lettres, sans locale : 03/12 se lirait 12 mars en anglais
         if self.lang == "fr":
             m = "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.".split()[t.month - 1]

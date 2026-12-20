@@ -25,7 +25,7 @@ dès qu'ils sont re-rendus.
 
 ## Tests
 
-`python -m unittest discover tests` : contrôles de `--check`, sans navigateur ni Internet.
+`python -m unittest discover tests` : `--check` et placement du kit, sans navigateur ni Internet.
 
 ## Arborescence
 
@@ -34,7 +34,7 @@ dès qu'ils sont re-rendus.
 SKILL.md             déroulé suivi par Claude
 references/          charte visuelle, API du kit
 examples/            un générateur par type de schéma
-tests/               tests de `--check`
+tests/               tests de `--check` et du placement
 scripts/
 ├── kit.py           fonctions de dessin (bibliothèque standard)
 ├── render.py        validation + rendu avec le navigateur installé
