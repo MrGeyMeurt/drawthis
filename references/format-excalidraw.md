@@ -1,6 +1,7 @@
 # Format Excalidraw : ce qu'il faut savoir
 
-On ne rédige **pas** le JSON à la main : on écrit un petit générateur Python qui utilise
+Pour les cas que la description texte de `SKILL.md` ne couvre pas (placement à la main), et pour les
+anciens schémas. On ne rédige **pas** le JSON à la main : on écrit un petit générateur Python qui utilise
 `scripts/kit.py` (voir `examples/*.gen.py`) et on le passe à `render.py`, qui le lance avec le kit
 dans son chemin d'import. Ce fichier explique ce que le kit fait à ta place, pour
 corriger un fichier existant ou comprendre un avertissement de `render.py --check`.

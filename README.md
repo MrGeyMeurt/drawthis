@@ -30,7 +30,7 @@ Demande-le simplement à Claude : « dessine l'archi de ce projet », « quels s
 ici, pour moi ou pour les partager ? », « planifions la feature X avec un workflow », « mets à jour
 le schéma stockage : ajoute le NAS », « en classique », « en anglais », ou tape `/drawthis`.
 
-Le PNG arrive dans `docs/diagrams/<nom>.png`. Il contient sa scène et son script : tu peux l'ouvrir 
+Le PNG arrive dans `docs/diagrams/<nom>.png`. Il contient sa scène et sa source : tu peux l'ouvrir 
 et le modifier sur [excalidraw.com](https://excalidraw.com), demander à Claude de le mettre à jour, 
 ou le partager tel quel. Un outil de compression d'images supprime ces données. Si tu veux un PNG 
 sans elles, demande-le « sans données intégrées ».
@@ -45,7 +45,8 @@ sans elles, demande-le « sans données intégrées ».
   de lancer son serveur local, et Chrome ne peut pas y tourner non plus. Claude relance donc
   la commande hors sandbox et te demande l'autorisation : accepte. Pour ne plus avoir à le faire,
   ajoute `"Bash(python3 */drawthis/scripts/render.py *)"` à permissions.allow dans `~/.claude/settings.json`.
-  Avec cette règle, le script qui génère le schéma, écrit par Claude, s'exécutera hors sandbox sans que tu l'aies relu.
+  La description d'un schéma est du texte, jamais exécuté. Mais avec cette règle, un générateur Python (anciens
+  schémas, placement à la main), écrit par Claude, s'exécutera hors sandbox sans que tu l'aies relu.
 - **Le navigateur ne répond pas** : `render.py` réessaie tout seul avec `--no-sandbox` (le sandbox
   de Chrome peut entrer en conflit avec celui de Claude Code).
 

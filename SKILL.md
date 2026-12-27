@@ -5,115 +5,119 @@ description: Crée ou met à jour des schémas présentables au style Excalidraw
 
 # drawthis — schémas Excalidraw
 
-Un schéma = **un seul fichier PNG**. Il contient l'image, la scène Excalidraw (réouvrable sur
-excalidraw.com) et le générateur Python qui l'a produit (pour les mises à jour).
+Un schéma = **un seul fichier PNG** : l'image, la scène Excalidraw (réouvrable sur excalidraw.com) et
+sa source, pour les mises à jour. Tu écris **le contenu** ; le script choisit couleurs, formes,
+placement, flèches, légende et date, puis vérifie.
 
-Fichiers du skill (chemins relatifs au dossier de ce skill) :
-- `references/charte.md` : couleurs par type de schéma, formes, flèches, recettes. **À lire avant de dessiner.**
-- `references/format-excalidraw.md` : API du kit.
-- `examples/*.gen.py` : un générateur par type de schéma. **Partir de l'exemple le plus proche.**
-- `scripts/kit.py` : fonctions de dessin. `scripts/render.py` : validation et rendu.
+## Dessiner
 
-## Lancer les commandes
+Ce fichier suffit : ne rien lire d'autre, ne rien vérifier ni installer par avance. Écrire la
+description directement, sans brouillon ni réflexion sur la mise en page. **Dans un même message, deux
+appels à la suite** : la commande, puis la lecture du PNG qu'elle produit (chemins absolus, sans `cd`).
 
-`python3 <dossier du skill>/scripts/render.py …` (Windows : `python` ou `py` si `python3` n'existe pas).
-Toujours seule et en chemins absolus, sans `cd …&&` devant : les règles d'autorisation de
-l'utilisateur ne reconnaissent la commande que sous cette forme.
-Aucune installation : bibliothèque standard Python + le navigateur déjà installé (Chrome, Edge…).
-Ne rien vérifier ni installer par avance. Si une commande échoue :
-- pas de Python → le dire en une ligne (sur Windows, `py` ou `uv run python` peuvent exister) ;
-- pas de navigateur trouvé → demander le chemin de Chrome/Edge et le passer avec `--browser` ;
-- `bibliothèque Excalidraw non chargée` → le rendu a besoin d'Internet (esm.sh) : relancer en
-  autorisant le réseau pour cette commande ; sinon livrer seulement le générateur et le dire.
+```
+python3 <dossier du skill>/scripts/render.py - --out <repo>/docs/diagrams/<nom-court>.png <<'FIN'
+workflow Alertes : cycle de vérification
+début alarme = Alarme | toutes les 10 min
+choix pause = En pause ?
+étape recup = Récupération | page de recherche
+ia tri = Tri | pertinence
+fin fini = Terminé | badge à jour
+alarme > pause
+pause > fini : oui
+pause > recup : non
+recup > tri > fini
+tri > recup : page suivante
+FIN
+```
+
+Puis regarder vraiment l'image : contenu juste, lisible, rien qui se chevauche. Tout va bien → livrer,
+sans retoucher pour une nuance. Erreur de contenu, texte illisible ou ligne `ATTENTION` → corriger la
+description et relancer (3 essais au plus ; s'il reste un défaut, le dire).
+
+## Écrire la description
+
+Première ligne : `<type> <Titre> {options}`. Une ligne par bloc : `rôle id = Titre | sous-titre {attributs}`.
+Une ligne par lien : `a > b : libellé` ; `a, b > c` et `a > b > c` sont permis (le libellé va au dernier
+lien). Un lien se lit « a libellé b » : `worker > file : consomme`, pas l'inverse. `~>` = pointillés.
+Boucles, points de début et de fin, légende : automatiques.
+
+| Type | Rôles | Pour montrer |
+|---|---|---|
+| `workflow` | `début` `étape` `ia` `choix` `fin` `ignoré` `erreur` | un déroulé |
+| `architecture` | `client` `service` `ia` `données` `externe` | qui parle à qui |
+| `infra` | `appareil` `service` `passerelle` `externe` `disque` (interne) `stockage` (externe, NAS, distant) `manque` | machines, réseau, sauvegardes |
+| `cycle` | `initial` `actif` `attente` `erreur` `terminé` | les états d'un objet |
+| `séquence` | `acteur` `composant` `stockage` | des échanges dans le temps |
+| `structure` | `zone` | de quoi c'est fait |
+| `matrice` | `gardé` `modifié` `nouveau` `retiré` | actuel → cible |
+
+- Cadre (zone, machine, lieu), 2 niveaux au plus : `cadre srv = Serveur · Debian {` … `}` ; un lien peut viser un cadre.
+- Attributs de bloc : `{prévu}` (pointillés), `{vert chiffré}` (badge de statut : vert, jaune ou rouge + texte).
+- Attributs de lien : `{prévu}`, ou une couleur pour distinguer des réseaux : `pc ~> srv : VPN {bleu}`,
+  `ssd ~> nas : copie {orange}` ; nom en légende si besoin : `légende ~orange = sauvegarde`.
+- `note id = texte` : post-it, pour un fait hors du flux. `sous-titre = …` : contexte, jamais une date.
+- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{date 19 déc. 2026}`,
+  `{horizontal}`, `{vertical}`, `{a4}`, `{diapo}`.
+
+```
+séquence Recherche d'annonces          structure Image Docker : contenu
+acteur u = Utilisateur                 cadre image livrée {
+composant api = API                    zone gris Base = node:20-slim
+stockage base = Base                   zone violet Dépendances = node_modules/ ; …
+u > api : GET /annonces                zone bleu Code = dist/
+loop chaque page {                     }
+api > base : SELECT
+base ~> api : lignes                   matrice Outillage : actuel → cible
+}                                      modifié Doc = README | épars > Site | un seul endroit
+api ~> u : JSON                        retiré Suivi = Tableur | à la main
+```
+
+Séquence : liens dans l'ordre, `~>` = réponse, blocs `loop` / `opt` / `alt cond {` avec `sinon cond`.
+Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées par ` ; `, `texte …` entre deux cadres.
+
+## Contenu
+
+- Un schéma = une question, **12 à 15 blocs au plus** ; au-delà, vue d'ensemble + schémas de détail.
+- **Rien d'inventé** : un sous-titre ou un libellé dit un fait de la demande ou du code, sinon pas de sous-titre.
+- **Titre** : « Sujet : précision », 60 caractères au plus, sans phrase ni nom de type (« workflow »,
+  « architecture »). Bloc : 1 à 3 mots, le détail (techno, rôle, rythme) en sous-titre.
+- Une décision = un `choix` (« Stock suffisant ? »), jamais un post-it. Une routine réutilisée = un
+  seul bloc, plusieurs flèches entrantes.
+- Libellés de lien seulement s'ils apportent quelque chose : oui / non, protocole, rythme, verbe court.
+- **La source est publique**, lisible dans le PNG : rien qui soit absent du schéma, ni IP, nom d'hôte,
+  secret ou nom de personne sauf demande. `--no-embed` seulement sur demande.
+- Français par défaut ; anglais si demandé, ou si le `CLAUDE.md` du projet le dit (ne jamais l'y écrire
+  soi-même). Excalidraw toujours ; Mermaid seulement sur demande.
+- Dans un repo : `docs/diagrams/<nom-court>.png`, rien d'autre. Hors repo : proposer un emplacement.
+
+## Avant de dessiner
+
+- **Support** (document A4, diapo 16:9 ou les deux) : le demander, sauf si le contexte le dit (README,
+  doc du repo). Les deux → deux PNG, `<nom>-a4.png` `{a4, vertical}` et `<nom>-diapo.png` `{diapo, horizontal}`.
+- **Idée pas encore codée** : interview d'abord (skill `grill-me` s'il existe ; sinon questions par
+  2-3, du général au détail), puis résumé à valider. « Stop, dessine » l'arrête.
+- **Depuis le code** : lire points d'entrée, appels entre modules, stockage, états.
+- **Aperçu texte à valider** (blocs, liens, type) si le schéma vient du code ou dépasse 8 blocs, sauf
+  après une interview validée. « Dessine direct » / « montre-moi d'abord » l'emportent.
+- **Mise à jour** : `render.py <schéma>.png --extract` affiche la source. Description → la renvoyer
+  modifiée, même `--out`. Ancien générateur Python (`from kit import`) → modifier le fichier extrait
+  et le rendre (`render.py <fichier>.gen.py --out <schéma>.png`), modification et rendu dans la même
+  commande ; API : `references/format-excalidraw.md`. Garder langue, style et format.
+
+## Livrer
+
+Deux lignes au plus : « Schéma prêt » + chemin ; dans un repo, proposer l'intégration (jamais d'office).
+Ajouter seulement ce qui a été laissé hors du schéma ou un défaut restant. Ne pas décrire le schéma,
+sauf si une analyse est demandée.
+
+## Si ça coince
+
+- Disposition à reprendre malgré deux essais, ou forme que la description ne permet pas : générateur
+  Python placé à la main, voir `references/charte.md`, `references/format-excalidraw.md` et `examples/`.
+- Pas de Python → le dire (sous Windows, `python`, `py` ou `uv run python` peuvent exister). Pas de
+  navigateur → demander le chemin de Chrome ou Edge, le passer avec `--browser`.
+- `bibliothèque Excalidraw non chargée` → il faut Internet (esm.sh) : relancer en autorisant le réseau.
 - `serveur local impossible`, ou autre blocage du sandbox de Claude Code (macOS, Linux) → relancer
-  soi-même la même commande hors sandbox (`dangerouslyDisableSandbox: true`, l'utilisateur valide).
-  Ne pas lui faire taper la commande ni modifier ses réglages.
-
-## Règles générales
-
-- **Excalidraw par défaut, toujours.** Mermaid seulement sur demande ; le suggérer en une ligne
-  uniquement pour un petit schéma (< 6 blocs) destiné à un README.
-- **Langue : français par défaut**, anglais si demandé pour ce schéma (`Diagram(..., lang="en")`).
-  À la mise à jour, garder la langue du schéma. Tous les schémas d'un projet en anglais seulement si
-  le `CLAUDE.md` du projet le dit ; ne jamais l'y écrire sans demande explicite. La langue vaut
-  pour tous les textes du schéma (titre, blocs, libellés, légende) ; noms propres et code restent
-  tels quels.
-- **Style : `croquis` par défaut**, `classique` sur demande (`Diagram(..., style="classique")`).
-- **Fichiers** : dans un repo → `docs/diagrams/<nom-court>.png`, rien d'autre. Le générateur se
-  travaille dans le scratchpad (ou un dossier temporaire) et finit intégré au PNG. Hors repo →
-  proposer un emplacement, par défaut le dossier courant.
-- **Le générateur est public** : il finit dans le PNG, et quiconque reçoit l'image peut le lire.
-  Il ne contient donc rien d'absent du schéma (IP, nom d'hôte, chemin, secret, nom de personne,
-  détail métier) ; commentaires limités à la mise en page. `--no-embed` seulement sur demande.
-- **Pas d'intégration automatique** dans un README ou une doc : la proposer en une ligne à la fin.
-- **12 à 15 blocs maximum** ; au-delà, vue d'ensemble + schémas de détail.
-
-## Déroulé
-
-### 1. Cadrer
-
-Support : demander si le schéma va dans un document (A4 portrait), une diapo (16:9) ou les deux,
-sauf si la demande ou le contexte le dit déjà (README, doc du repo). À la mise à jour, garder le
-format du schéma. Pour les deux : recette « Deux supports » de la charte.
-
-Mode :
-- **Planification** (feature ou idée pas encore codée) → étape 2.
-- **Depuis le code** : lire le code (points d'entrée, appels entre modules, stockage, états) → étape 3.
-- **Mise à jour** : `render.py <schéma>.png --extract` affiche le chemin du générateur extrait ;
-  le modifier en gardant disposition, langue et style → étape 5 (même `--out` que le PNG d'origine).
-
-Type : workflow, architecture, cycle de vie, infra, séquence, matrice ou structure (voir la charte).
-
-### 2. Interview (mode planification)
-
-- **Si le skill `grill-me` est disponible, lui déléguer l'interview**, puis reprendre ici pour le résumé.
-- Sinon : questions par vagues de 2-3, du général au détail (but et utilisateur → déclencheur et
-  étapes → décisions et erreurs → états, données, dépendances → limites et « plus tard »). Pas de
-  maximum ; relever incohérences et trous. « Stop, dessine » arrête l'interview.
-- Avant de dessiner : **résumé en quelques lignes** à valider. En mode plan de Claude Code, la
-  validation du plan en tient lieu.
-
-### 3. Aperçu ou dessin direct
-
-| Situation | Action |
-|---|---|
-| après un interview validé, ou petit schéma clair (≤ 8 blocs) | dessin direct |
-| depuis le code, ou > 8 blocs | **aperçu d'abord** |
-
-L'utilisateur peut forcer : « dessine direct » / « montre-moi d'abord ».
-Aperçu = mini-croquis texte (blocs, liens, branches) + une ligne : type · style · langue · nombre de
-blocs. Il valide le **contenu** ; pour une question de style ou de couleurs, montrer un vrai rendu.
-
-### 4. Écrire le générateur
-
-1. Lire `references/charte.md` et l'exemple le plus proche dans `examples/` (une fois par session).
-2. Écrire `<nom>.gen.py` dans le scratchpad sur le modèle de l'exemple : `from kit import Diagram`,
-   blocs placés par leur centre (un `cx` par colonne, un `cy` par rangée, en s'aidant de
-   `Diagram.size_for` et des `bottom` / `right` des blocs déjà posés), flèches, légende, `d.save()`.
-3. Générateur public (voir Règles générales) : noms de variables tirés des blocs visibles,
-   commentaires sur la disposition seulement.
-
-### 5. Valider et rendre (boucle obligatoire)
-
-```
-python3 <dossier du skill>/scripts/render.py <nom>.gen.py --check
-python3 <dossier du skill>/scripts/render.py <nom>.gen.py --out docs/diagrams/<nom>.png
-```
-
-1. `--check` : corriger toute erreur ; traiter chaque avertissement (chevauchement, croisement,
-   flèche à travers un bloc ou un post-it, texte trop large, texte posé sur un trait, pointes
-   entassées, couleur hors charte) sauf s'il est voulu.
-2. Rendu, puis **ouvrir le PNG avec l'outil de lecture d'image et le regarder vraiment** :
-   lisibilité, flèches qui traversent, éléments collés, équilibre, sens de lecture.
-3. Corriger le générateur, relancer. 3 itérations maximum ; s'il reste un défaut, le dire.
-
-### 6. Livrer
-
-Réponse courte, 4 lignes maximum :
-1. « Schéma prêt » + chemin du PNG.
-2. Seulement si utile : ce qui a été volontairement laissé hors du schéma, ou un défaut restant.
-3. Dans un repo : proposer l'intégration en une ligne.
-
-Ne pas décrire le contenu du schéma (pas de tableau, pas d'explication des flèches) : le PNG suffit.
-Exception : si l'utilisateur demande une analyse ou une critique du schéma, y répondre sans cette
-limite de 4 lignes.
+  soi-même hors sandbox (`dangerouslyDisableSandbox: true`, l'utilisateur valide), sans lui faire
+  taper la commande ni modifier ses réglages.
