@@ -85,6 +85,18 @@ class Exemples(unittest.TestCase):
                 self.assertEqual(validate(load_scene(f)[0]), ([], []))
 
 
+class Remplacement(unittest.TestCase):
+    def test_sub_modifie_la_source_du_png(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "s.png"
+            blank = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\0IEND\xaeB`\x82"
+            png.write_bytes(render.png_add_text(blank, {render.GEN_KEY: "workflow T\nétape a = Avant\nfin b = B\na > b"}))
+            _, src = load_scene(png, [("étape a = Avant", "étape a = Après\nétape c = C"), ("a > b", "a > c > b")])
+            self.assertEqual(src, "workflow T\nétape a = Après\nétape c = C\nfin b = B\na > c > b")
+            with self.assertRaises(SystemExit):
+                load_scene(png, [("absent", "x")])
+
+
 class Profils(unittest.TestCase):
     def test_rendus_simultanes_ne_partagent_pas_de_profil(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(render, "cache_dir", lambda: Path(tmp)):

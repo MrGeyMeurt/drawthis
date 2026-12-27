@@ -13,7 +13,7 @@ placement, flèches, légende et date, puis vérifie.
 
 Ce fichier suffit : ne rien lire d'autre, ne rien vérifier ni installer par avance. Écrire la
 description directement, sans brouillon ni réflexion sur la mise en page. **Dans un même message, deux
-appels à la suite** : la commande, puis la lecture du PNG qu'elle produit (chemins absolus, sans `cd`).
+appels à la suite** : la commande (outil Bash), puis la lecture du PNG qu'elle produit (chemins absolus, sans `cd`).
 
 ```
 python3 <dossier du skill>/scripts/render.py - --out <repo>/docs/diagrams/<nom-court>.png <<'FIN'
@@ -32,8 +32,10 @@ FIN
 ```
 
 Puis regarder vraiment l'image : contenu juste, lisible, rien qui se chevauche. Tout va bien → livrer,
-sans retoucher pour une nuance. Erreur de contenu, texte illisible ou ligne `ATTENTION` → corriger la
-description et relancer (3 essais au plus ; s'il reste un défaut, le dire).
+sans retoucher pour une nuance. Erreur de contenu, texte illisible ou ligne `ATTENTION` → corriger, sans
+renvoyer la description : `render.py <schéma>.png --sub "ancien texte" "nouveau texte"` (répétable,
+retours à la ligne permis), puis relire le PNG dans le même message. 3 essais au plus ; s'il reste un
+défaut, le dire.
 
 ## Écrire la description
 
@@ -80,8 +82,8 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 
 - Un schéma = une question, **12 à 15 blocs au plus** ; au-delà, vue d'ensemble + schémas de détail.
 - **Rien d'inventé** : un sous-titre ou un libellé dit un fait de la demande ou du code, sinon pas de sous-titre.
-- **Titre** : « Sujet : précision », 60 caractères au plus, sans phrase ni nom de type (« workflow »,
-  « architecture »). Bloc : 1 à 3 mots, le détail (techno, rôle, rythme) en sous-titre.
+- **Titre** : le sujet avec les mots de la demande (« Commande en ligne : traitement »), 60 caractères au
+  plus, sans phrase ni nom de type. Bloc : 1 à 3 mots, le détail (techno, rôle, rythme) en sous-titre.
 - Une décision = un `choix` (« Stock suffisant ? »), jamais un post-it. Une routine réutilisée = un
   seul bloc, plusieurs flèches entrantes.
 - Libellés de lien seulement s'ils apportent quelque chose : oui / non, protocole, rythme, verbe court.
@@ -100,10 +102,10 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - **Depuis le code** : lire points d'entrée, appels entre modules, stockage, états.
 - **Aperçu texte à valider** (blocs, liens, type) si le schéma vient du code ou dépasse 8 blocs, sauf
   après une interview validée. « Dessine direct » / « montre-moi d'abord » l'emportent.
-- **Mise à jour** : `render.py <schéma>.png --extract` affiche la source. Description → la renvoyer
-  modifiée, même `--out`. Ancien générateur Python (`from kit import`) → modifier le fichier extrait
-  et le rendre (`render.py <fichier>.gen.py --out <schéma>.png`), modification et rendu dans la même
-  commande ; API : `references/format-excalidraw.md`. Garder langue, style et format.
+- **Mise à jour** : `render.py <schéma>.png --extract` affiche la source (rien d'autre à lire), puis `--sub`
+  comme ci-dessus : ajouter un bloc = remplacer une ligne par elle-même suivie des nouvelles. Source en
+  Python (`from kit import`, anciens schémas) : pareil, positions calculées à la main ; API :
+  `references/format-excalidraw.md`. Garder langue, style et format.
 
 ## Livrer
 

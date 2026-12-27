@@ -7,6 +7,7 @@ Chromium, Brave). Bibliothèque standard Python uniquement : rien à installer.
   python3 render.py x.gen.py --check                       génère et valide seulement
   python3 render.py docs/diagrams/x.png --extract          affiche la source intégrée au PNG
   python3 render.py docs/diagrams/x.png                    re-rend un PNG depuis sa source intégrée
+  python3 render.py docs/diagrams/x.png --sub ANCIEN NOUVEAU   idem, après remplacement d'un texte de la source
 
 Options : --style croquis|classique (sinon celui du générateur), --scale N (défaut 2),
 --padding N (défaut 40), --browser CHEMIN, --keep-scene (écrit aussi le .excalidraw), --wait S.
@@ -442,8 +443,9 @@ def source_suffix(src):
     return ".txt" if spec.is_spec(src) else ".gen.py"
 
 
-def load_scene(path: Path):
-    """Retourne (scène, source ou None) à partir d'une description, d'un .gen.py, .excalidraw ou .png."""
+def load_scene(path: Path, subs=()):
+    """Retourne (scène, source ou None) à partir d'une description, d'un .gen.py, .excalidraw ou .png.
+    subs : remplacements (ancien, nouveau) à faire dans la source intégrée au PNG."""
     if path.suffix == ".txt" or str(path) == "-":
         src = sys.stdin.buffer.read().decode("utf-8") if str(path) == "-" else path.read_text(encoding="utf-8")
         try:
@@ -466,7 +468,12 @@ def load_scene(path: Path):
         if GEN_KEY not in meta:
             die("ce PNG ne contient pas de générateur drawthis")
         tmp = Path(tempfile.mkdtemp(prefix="drawthis-")) / (path.stem + source_suffix(meta[GEN_KEY]))
-        tmp.write_text(meta[GEN_KEY], encoding="utf-8")
+        src = meta[GEN_KEY]
+        for old, new in subs:
+            if src.count(old) != 1:
+                die(f"--sub : « {old} » apparaît {src.count(old)} fois dans la source, il faut exactement une fois.\n\n{src.strip()}")
+            src = src.replace(old, new)
+        tmp.write_text(src, encoding="utf-8")
         return load_scene(tmp)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -501,6 +508,8 @@ def main():
     ap.add_argument("--padding", type=int, default=40)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--extract", action="store_true")
+    ap.add_argument("--sub", nargs=2, action="append", default=[], metavar=("ANCIEN", "NOUVEAU"),
+                    help="remplace un texte dans la source du PNG avant de le re-rendre (répétable)")
     ap.add_argument("--keep-scene", action="store_true")
     ap.add_argument("--no-embed", action="store_true", help="PNG sans générateur ni scène (pour publier)")
     ap.add_argument("--browser")
@@ -509,6 +518,8 @@ def main():
     stdin = str(a.input) == "-"
     if stdin and not (a.out or a.check):
         die("avec une description sur l'entrée standard, donner --out CHEMIN.png")
+    if a.sub and a.input.suffix != ".png":
+        die("--sub modifie la source intégrée à un PNG : donner le PNG")
     if not stdin and not a.input.exists():
         die(f"fichier introuvable : {a.input}")
 
@@ -532,7 +543,7 @@ def main():
 
 
 def draw(a, browser, t0):
-    data, gen_src = load_scene(a.input)
+    data, gen_src = load_scene(a.input, a.sub)
     errors, warnings = validate(data)
     for w in warnings:
         print("  ATTENTION :", w)

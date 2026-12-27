@@ -16,7 +16,6 @@ Syntaxe complète : SKILL.md. Bibliothèque standard uniquement.
 """
 from __future__ import annotations
 
-import os
 import re
 import unicodedata
 
@@ -234,7 +233,11 @@ def _legend(d, doc, roles, links):
             known = [w for w in dict.fromkeys(what) if w]
             if not known:
                 continue
-            label = os.path.commonprefix([w.split() for w in known])    # « sauvegarde hebdo », « sauvegarde nuit »
+            label = []                # début commun des libellés : « sauvegarde hebdo », « sauvegarde nuit »
+            for words in zip(*[w.split() for w in known]):
+                if len(set(words)) > 1:
+                    break
+                label.append(words[0])
             label = " ".join(label) or ("backup" if en else "sauvegarde") * (color == "orange") or ", ".join(known[:2])
         items.append(("ligne", color, dashed, label))
     if len(names) > 3 or any(i[0] == "ligne" for i in items) or custom:
@@ -350,9 +353,11 @@ def _draw(doc, nodes, links, lks, plan, en):
         name = doc["groups"][g]["name"]
         x0, y0, x1, y1 = plan.frame[g]
         w, h = text_width(name, SUBT), text_height(name, SUBT)
-        spots = {pos: (x0 + 16 if sx < 0 else x1 - 16 - w, y0 + 12 if sy < 0 else y1 - 12 - h) for pos, (sx, sy) in CORNERS.items()}
-        pos = next((p for p in ("top-left", "top-right") if not any(_touch(s, (*spots[p], spots[p][0] + w, spots[p][1] + h)) for _, s in segs)),
-                   "top-left")
+        spots = {pos: (x0 + 16 if sx < 0 else x1 - 16 - w, y0 + 12 if sy < 0 else y1 + layout.HEAD - layout.PAD - 12 - h)
+                 for pos, (sx, sy) in CORNERS.items() if sy < 0 or not any(g in (l["a"], l["b"]) for l in links)}
+        pos = next((p for p, (x, y) in spots.items() if not any(_touch(s, (x, y, x + w, y + h)) for _, s in segs)), None)
+        trouble += pos is None
+        pos = pos or "top-left"
         placed[g] = d.container(name, inner + members, label_pos=pos)
         x, y = spots[pos]
         heads.append((x, y, x + w, y + h))

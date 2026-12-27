@@ -120,6 +120,13 @@ class Placement(unittest.TestCase):
                   and frame["x"] < t["x"] < frame["x"] + frame["width"] and frame["y"] < t["y"] < frame["y"] + frame["height"]]
         self.assertEqual(set(inside), {"API", "Base", "Serveur"})
 
+    def test_nom_de_cadre_jamais_barre_par_une_fleche(self):
+        data = scene("architecture T\ncadre serveur = Serveur {\nservice api = API | FastAPI\ndonnées base = Base\ndonnées file = File\n"
+                     "service notif = Notifications | Celery\n}\ncadre externes = Services externes {\nexterne gcal = Google Calendar\n"
+                     "externe sms = Service SMS | Twilio\n}\napi > base : lit et écrit\napi > file : pousse\nnotif > file : consomme\n"
+                     "notif > sms : envoie les SMS\napi > gcal : synchronise")
+        self.assertEqual(render.validate(data), ([], []))
+
     def test_exemples_de_la_documentation(self):
         """Les descriptions montrées dans SKILL.md se dessinent sans avertissement."""
         block = re.search(r"<<'FIN'\n(.*?)\nFIN", (ROOT / "SKILL.md").read_text(encoding="utf-8"), re.S).group(1)
