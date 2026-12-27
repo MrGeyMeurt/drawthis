@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -12,6 +13,7 @@ os.environ["DRAWTHIS_CACHE"] = str(ROOT / "tests" / "absent")   # largeurs livr√
 import json  # noqa: E402
 
 from kit import Diagram  # noqa: E402
+import render  # noqa: E402
 from render import load_scene, validate  # noqa: E402
 
 
@@ -81,6 +83,19 @@ class Exemples(unittest.TestCase):
         for f in sorted((ROOT / "examples").glob("*.gen.py")):
             with self.subTest(f.name):
                 self.assertEqual(validate(load_scene(f)[0]), ([], []))
+
+
+class Profils(unittest.TestCase):
+    def test_rendus_simultanes_ne_partagent_pas_de_profil(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(render, "cache_dir", lambda: Path(tmp)):
+            a, lock_a = render.take_profile()
+            b, lock_b = render.take_profile()
+            self.assertNotEqual(a, b)
+            lock_a.close()                       # rendu termin√© : son profil resservira
+            c, lock_c = render.take_profile()
+            self.assertEqual(a, c)
+            lock_b.close()
+            lock_c.close()
 
 
 if __name__ == "__main__":

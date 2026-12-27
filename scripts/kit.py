@@ -354,6 +354,8 @@ class Diagram:
     @staticmethod
     def _path(s):
         """Points de passage d'une flèche, d'un bout à l'autre."""
+        if s.get("path"):      # tracé imposé (layout.py)
+            return s["path"]
         pts, via = [], [tuple(p) for p in s["via"]]
         for end, node, side in (("a", s["a"], s["sides"][0]), ("b", s["b"], s["sides"][1])):
             if isinstance(node, Node):
@@ -578,21 +580,25 @@ class Diagram:
         y = getattr(self, "_legend_bottom", y1) + (24 if hasattr(self, "_legend_bottom") else 40)
         self.text(s, x1 - text_width(s, SMALL), y, SMALL, FRAME, align="left", content=False)
 
-    def save(self, path=None):
-        """Écrit la scène. Sans chemin : là où render.py l'attend (variable DRAWTHIS_SCENE),
-        sinon <nom du script>.excalidraw à côté du générateur."""
+    def scene(self) -> dict:
+        """Route les flèches, place légende et cartouche, et renvoie la scène Excalidraw."""
         self._route()
         self._place_legend()
         self._place_header()
+        return {"type": "excalidraw", "version": 2, "source": "skill-drawthis",
+                "x-diagram": {"style": self.style, "lang": self.lang, "title": self.title},
+                "elements": self.els, "appState": {"viewBackgroundColor": "#ffffff", "gridSize": 20},
+                "files": {}}
+
+    def save(self, path=None):
+        """Écrit la scène. Sans chemin : là où render.py l'attend (variable DRAWTHIS_SCENE),
+        sinon <nom du script>.excalidraw à côté du générateur."""
+        data = self.scene()
         if path is None:
             path = os.environ.get("DRAWTHIS_SCENE") or Path(sys.argv[0]).resolve().with_suffix(".excalidraw")
         p = Path(path)
         if p.suffix != ".excalidraw":
             p = p.with_name(p.name + ".excalidraw")
         p.parent.mkdir(parents=True, exist_ok=True)
-        data = {"type": "excalidraw", "version": 2, "source": "skill-drawthis",
-                "x-diagram": {"style": self.style, "lang": self.lang, "title": self.title},
-                "elements": self.els, "appState": {"viewBackgroundColor": "#ffffff", "gridSize": 20},
-                "files": {}}
         p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         return p

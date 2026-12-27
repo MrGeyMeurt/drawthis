@@ -2,18 +2,19 @@
 drawthis : valide un schéma et le rend en PNG avec le navigateur déjà installé (Chrome, Edge,
 Chromium, Brave). Bibliothèque standard Python uniquement : rien à installer.
 
-  python3 render.py x.gen.py --out docs/diagrams/x.png     génère, valide, rend
+  python3 render.py - --out docs/diagrams/x.png <<'FIN'    lit une description (voir spec.py), place, valide, rend
+  python3 render.py x.gen.py --out docs/diagrams/x.png     idem depuis un générateur Python (voir kit.py)
   python3 render.py x.gen.py --check                       génère et valide seulement
-  python3 render.py docs/diagrams/x.png --extract          ressort le générateur intégré au PNG
-  python3 render.py docs/diagrams/x.png                    re-rend un PNG depuis son générateur intégré
+  python3 render.py docs/diagrams/x.png --extract          affiche la source intégrée au PNG
+  python3 render.py docs/diagrams/x.png                    re-rend un PNG depuis sa source intégrée
 
 Options : --style croquis|classique (sinon celui du générateur), --scale N (défaut 2),
 --padding N (défaut 40), --browser CHEMIN, --keep-scene (écrit aussi le .excalidraw), --wait S.
 
 Le PNG produit contient :
   - la scène Excalidraw (on peut l'ouvrir et le retoucher sur excalidraw.com) ;
-  - le générateur (chunk « drawthis:gen ») pour les mises à jour.
---no-embed produit un PNG nu (ni scène ni générateur), par exemple pour un repo public.
+  - sa source, description ou générateur (chunk « drawthis:gen »), pour les mises à jour.
+--no-embed produit un PNG nu (ni scène ni source), par exemple pour un repo public.
 Le rendu charge Excalidraw depuis esm.sh : il faut Internet. Les mesures exactes des polices sont
 faites au premier rendu et gardées en cache.
 """
@@ -36,6 +37,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import spec  # noqa: E402
 from kit import cache_dir, crossing, text_width  # noqa: E402
 
 EXCALIDRAW_VERSION = "0.18.0"
@@ -277,32 +279,29 @@ def find_browser(explicit=None):
 
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<style>html,body{margin:0;background:#fff}</style>
 <script>window.EXCALIDRAW_ASSET_PATH="https://esm.sh/@excalidraw/excalidraw@__V__/dist/prod/";</script>
-</head><body><div id="host"></div>
-<script type="module">
+</head><body><script type="module">
 const post = r => fetch("/result", { method: "POST", body: JSON.stringify(r) });
 window.addEventListener("error", e => post({ error: String(e.message || e) }));
 window.addEventListener("unhandledrejection", e => post({ error: String((e.reason && e.reason.stack) || e.reason) }));
-const job = await (await fetch("/job")).json();
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const asked = fetch("/job");   // la réponse arrive quand le schéma est placé : la bibliothèque se charge pendant ce temps
 let EX;
 try { EX = await import("https://esm.sh/@excalidraw/excalidraw@__V__?deps=react@18.3.1,react-dom@18.3.1"); }
 catch (e) { await post({ error: "bibliothèque Excalidraw non chargée (Internet ? esm.sh ?) : " + e }); throw e; }
+const job = await (await asked).json();
+const texts = job.elements.filter(e => e.type === "text");
+if (job.measure) {   // premier rendu : toutes les polices, avec tous les caractères utiles
+  const chars = [...new Set(job.charset + texts.map(e => e.text).join(""))].filter(c => c !== "\\n").join("");
+  texts.push(...EX.convertToExcalidrawElements([3, 5, 6].map((f, i) =>
+    ({ type: "text", x: 0, y: i * 80, text: chars, fontSize: 20, fontFamily: f }))));
+}
+// 1. Un export minuscule fait charger à Excalidraw les polices utilisées, avant de mesurer les textes.
+await EX.exportToCanvas({ elements: EX.restoreElements(texts, null), appState: {}, files: null,
+  getDimensions: () => ({ width: 1, height: 1, scale: 0.01 }) });
 const NAMES = { 3: "Cascadia", 5: "Excalifont", 6: "Nunito" };
-// 1. Charger les polices avec tous les caractères utiles (jeu de mesure + textes du schéma).
-const chars = [...new Set(job.charset + job.elements.filter(e => e.type === "text").map(e => e.text).join(""))]
-  .filter(c => c !== "\\n").join("");
-const probe = EX.convertToExcalidrawElements([3, 5, 6].map((f, i) =>
-  ({ type: "text", x: 0, y: i * 80, text: chars, fontSize: 20, fontFamily: f })));
-const svg = await EX.exportToSvg({ elements: probe, appState: { exportBackground: true }, files: null });
-document.getElementById("host").appendChild(svg);
-await document.fonts.ready; await wait(300);
-for (const f of [3, 5, 6]) {
-  await document.fonts.load(`100px ${NAMES[f]}`, chars);
+for (const f of new Set(texts.map(e => e.fontFamily)))
   if (![...document.fonts].some(ff => ff.family.replace(/["']/g, "") === NAMES[f] && ff.status === "loaded"))
     { await post({ error: `police ${NAMES[f]} non chargée` }); throw new Error("fonts"); }
-}
 // 2. Mesures des polices (au premier rendu seulement).
 let metrics = null;
 if (job.measure) {
@@ -332,79 +331,125 @@ await post({ png, elements: els, metrics });
 </script></body></html>"""
 
 
-def run_browser(job, browser, wait, page=None):
-    """Sert la page et le job sur 127.0.0.1, lance le navigateur sans interface, attend le POST /result."""
-    page = page or PAGE.replace("__V__", EXCALIDRAW_VERSION)
-    result, done = {}, threading.Event()
-
-    class H(BaseHTTPRequestHandler):
-        def log_message(self, *a):
-            pass
-
-        def _send(self, body, ctype):
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_GET(self):
-            if self.path.startswith("/job"):
-                self._send(json.dumps(job).encode(), "application/json")
-            else:
-                self._send(page.encode(), "text/html; charset=utf-8")
-
-        def do_POST(self):
-            n = int(self.headers.get("Content-Length", 0))
-            result.update(json.loads(self.rfile.read(n) or b"{}"))
-            self._send(b"ok", "text/plain")
-            done.set()
-
-    try:
-        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-    except OSError as e:
-        die(f"serveur local impossible ({e}). Le sandbox de Claude Code bloque les ports locaux : "
-            "relancer la commande hors sandbox.")
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{srv.server_address[1]}/"
-
-    def attempt(extra):
-        prof = cache_dir() / "chrome-profile"   # garde le cache HTTP (esm.sh) entre deux rendus
+def take_profile():
+    """Profil de navigateur libre : deux rendus simultanés ne partagent pas le même (sinon ils se bloquent).
+    Le profil garde le cache HTTP (esm.sh) d'un rendu à l'autre. Renvoie (dossier, verrou à garder ouvert)."""
+    for n in range(1, 9):
+        prof = cache_dir() / ("chrome-profile" if n == 1 else f"chrome-profile-{n}")
         try:
             prof.mkdir(parents=True, exist_ok=True)
+            lock = open(prof.with_name(prof.name + ".lock"), "w")
         except OSError:
-            prof = Path(tempfile.mkdtemp(prefix="drawthis-"))
-        cmd = [browser, "--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-               "--disable-extensions", "--hide-scrollbars", f"--user-data-dir={prof}", *extra, url]
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        ok = done.wait(wait)
-        proc.terminate()
-        try:
-            err = proc.communicate(timeout=10)[1].decode(errors="replace")
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            err = ""
-        return ok, err
+            break
+        try:                                         # verrou du système : libéré même si le rendu est tué
+            if sys.platform == "win32":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return prof, lock
+        except OSError:
+            lock.close()
+    return Path(tempfile.mkdtemp(prefix="drawthis-")), None
 
-    ok, err = attempt([])
-    if not ok:   # certains bacs à sable (sandbox de Claude Code) empêchent celui de Chrome
-        ok, err = attempt(["--no-sandbox"])
-    srv.shutdown()
-    if not ok:
-        tail = "\n".join(l for l in err.splitlines()[-8:] if l.strip())
-        die(f"le navigateur n'a rien renvoyé en {wait} s.\n{tail}")
-    msg = result.get("error")
-    if msg and not any(n in msg for n in NOISE):
-        if "esm.sh" in msg or "dynamically imported module" in msg:
-            msg = ("bibliothèque Excalidraw non chargée : le rendu a besoin d'Internet (esm.sh). "
-                   "Dans Claude Code, autoriser l'accès réseau pour cette commande.\n  détail : " + msg[:200])
-        die(msg)
-    return result
+
+class Browser:
+    """Navigateur sans interface, lancé dès la création : il démarre pendant que le schéma se prépare.
+    La page et le job sont servis sur 127.0.0.1 ; `render(job)` attend le POST /result."""
+
+    def __init__(self, path, wait):
+        self.path, self.wait = path, wait
+        self.job, self.ready, self.done, self.result, self.proc = None, threading.Event(), threading.Event(), {}, None
+        page = PAGE.replace("__V__", EXCALIDRAW_VERSION).encode()
+        session = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, body, ctype):
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:                      # navigateur arrêté entre-temps
+                    pass
+
+            def do_GET(self):
+                if self.path.startswith("/job"):
+                    session.ready.wait()
+                    self._send(json.dumps(session.job).encode(), "application/json")
+                else:
+                    self._send(page, "text/html; charset=utf-8")
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", 0))
+                session.result.update(json.loads(self.rfile.read(n) or b"{}"))
+                self._send(b"ok", "text/plain")
+                session.done.set()
+
+        try:
+            self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        except OSError as e:
+            die(f"serveur local impossible ({e}). Le sandbox de Claude Code bloque les ports locaux : "
+                "relancer la commande hors sandbox.")
+        self.srv.handle_error = lambda *a: None      # connexion coupée à l'arrêt du navigateur
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.profile, self.lock = take_profile()
+        self._launch([])
+
+    def _launch(self, extra):
+        cmd = [self.path, "--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+               "--disable-extensions", "--hide-scrollbars", f"--user-data-dir={self.profile}", *extra,
+               f"http://127.0.0.1:{self.srv.server_address[1]}/"]
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    def close(self):
+        """Arrête le navigateur ; renvoie sa sortie d'erreur."""
+        self.proc.terminate()
+        try:
+            return self.proc.communicate(timeout=10)[1].decode(errors="replace")
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            return ""
+
+    def render(self, job):
+        self.job = job
+        self.ready.set()
+        ok = self.done.wait(self.wait)
+        err = self.close()
+        if not ok:   # certains bacs à sable (sandbox de Claude Code) empêchent celui de Chrome
+            self._launch(["--no-sandbox"])
+            ok = self.done.wait(self.wait)
+            err = self.close()
+        if not ok:
+            tail = "\n".join(l for l in err.splitlines()[-8:] if l.strip())
+            die(f"le navigateur n'a rien renvoyé en {self.wait} s.\n{tail}")
+        msg = self.result.get("error")
+        if msg and not any(n in msg for n in NOISE):
+            if "esm.sh" in msg or "dynamically imported module" in msg:
+                msg = ("bibliothèque Excalidraw non chargée : le rendu a besoin d'Internet (esm.sh). "
+                       "Dans Claude Code, autoriser l'accès réseau pour cette commande.\n  détail : " + msg[:200])
+            die(msg)
+        return self.result
 
 
 # ================================================================== entrées / sorties
+def source_suffix(src):
+    return ".txt" if spec.is_spec(src) else ".gen.py"
+
+
 def load_scene(path: Path):
-    """Retourne (scène, source du générateur ou None) à partir d'un .gen.py, .excalidraw ou .png."""
+    """Retourne (scène, source ou None) à partir d'une description, d'un .gen.py, .excalidraw ou .png."""
+    if path.suffix == ".txt" or str(path) == "-":
+        src = sys.stdin.buffer.read().decode("utf-8") if str(path) == "-" else path.read_text(encoding="utf-8")
+        try:
+            return spec.build(src).scene(), src
+        except spec.SpecError as e:
+            die(f"description : {e}")
     if path.suffix == ".py":
         src = path.read_text(encoding="utf-8")
         tmp = Path(tempfile.mkdtemp(prefix="drawthis-")) / "scene.excalidraw"
@@ -420,7 +465,7 @@ def load_scene(path: Path):
         meta = png_read_text(path.read_bytes())
         if GEN_KEY not in meta:
             die("ce PNG ne contient pas de générateur drawthis")
-        tmp = Path(tempfile.mkdtemp(prefix="drawthis-")) / (path.stem + ".gen.py")
+        tmp = Path(tempfile.mkdtemp(prefix="drawthis-")) / (path.stem + source_suffix(meta[GEN_KEY]))
         tmp.write_text(meta[GEN_KEY], encoding="utf-8")
         return load_scene(tmp)
     try:
@@ -449,7 +494,7 @@ def save_metrics(m):
 
 def main():
     ap = argparse.ArgumentParser(description="drawthis : validation et rendu PNG d'un schéma.")
-    ap.add_argument("input", type=Path, help=".gen.py, .excalidraw ou .png drawthis")
+    ap.add_argument("input", type=Path, help="- (description sur l'entrée standard), .txt, .gen.py, .excalidraw ou .png drawthis")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--style", choices=sorted(STYLES))
     ap.add_argument("--scale", type=float, default=2)
@@ -461,19 +506,32 @@ def main():
     ap.add_argument("--browser")
     ap.add_argument("--wait", type=int, default=90)
     a = ap.parse_args()
-    if not a.input.exists():
+    stdin = str(a.input) == "-"
+    if stdin and not (a.out or a.check):
+        die("avec une description sur l'entrée standard, donner --out CHEMIN.png")
+    if not stdin and not a.input.exists():
         die(f"fichier introuvable : {a.input}")
 
     if a.extract:
         meta = png_read_text(a.input.read_bytes())
         if GEN_KEY not in meta:
             die("ce PNG ne contient pas de générateur drawthis")
-        dest = a.out or Path(tempfile.gettempdir()) / "drawthis" / (a.input.stem + ".gen.py")
+        dest = a.out or Path(tempfile.gettempdir()) / "drawthis" / (a.input.stem + source_suffix(meta[GEN_KEY]))
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(meta[GEN_KEY], encoding="utf-8")
-        print(dest)
+        print(f"{dest}\n\n{meta[GEN_KEY].strip()}")
         return
 
+    t0 = time.time()
+    browser = None if a.check else Browser(find_browser(a.browser), a.wait)
+    try:
+        draw(a, browser, t0)
+    finally:
+        if browser and browser.proc.poll() is None:
+            browser.close()
+
+
+def draw(a, browser, t0):
     data, gen_src = load_scene(a.input)
     errors, warnings = validate(data)
     for w in warnings:
@@ -494,8 +552,7 @@ def main():
     measure = not (cache_dir() / "metrics.json").exists()
     job = {"elements": data["elements"], "scale": a.scale, "padding": a.padding,
            "measure": measure, "charset": CHARSET, "embed": not a.no_embed}
-    t0 = time.time()
-    res = run_browser(job, find_browser(a.browser), a.wait)
+    res = browser.render(job)
     png = base64.b64decode(res["png"].split(",", 1)[1])
     items = {META_KEY: json.dumps({"style": style, **{k: v for k, v in data.get("x-diagram", {}).items()
                                                         if k != "style"}}, ensure_ascii=False)}
