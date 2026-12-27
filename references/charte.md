@@ -20,7 +20,9 @@ couleurs : ce fichier dit **quoi choisir**. `render.py --check` signale les coul
   sur une ligne, sans point final. Ex. « Serveur de jeu : sauvegarde nocturne »,
   « API de réservation : actuel → cible », « Capteurs météo ». Pas de phrase explicative
   (« Comment… », « Ce qui… », « …, et ce qui… ») ni de type écrit en mot (« workflow »).
-  Le sous-titre donne le contexte (état, version, périmètre), pas l'identité.
+  Le sous-titre donne le contexte (version, périmètre), pas l'identité, et jamais de date :
+  la seule date du schéma est celle du pied. Si les faits datent d'un autre jour que le rendu,
+  passer leur date : `Diagram(..., date="19 déc. 2026")`.
   En anglais : même format, sans espace avant les deux-points, capitale au premier mot
   seulement. Ex. « Game server: nightly backup », « Booking API: current → target »,
   « Weather sensors ». Pas de « How… », « What… », « …, and what… ». Sans
