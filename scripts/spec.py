@@ -308,7 +308,7 @@ def _graph(doc):
         lks.append(layout.Link(l["a"], l["b"], lw, weight=0.6 if l.get("leader") else 1.0))
     ratio = 0.7 if "a4" in opts else 16 / 9 if "diapo" in opts or "slide" in opts else None
     best = None
-    for plan in layout.solve(items, lks, flow, ratio, axis=kind == "workflow"):
+    for plan in layout.solve(items, lks, flow, ratio, axis=kind in ("workflow", "cycle")):
         drawn = _draw(doc, nodes, links, lks, plan, en)
         if best is None or drawn[1] < best[1]:
             best = drawn
@@ -432,6 +432,9 @@ def _label_spot(pts, w, h, solid, labels, segs, borders, k, near):
             mid, n = (lo + hi - w) / 2, max(0, int((hi - lo - w - 8) / 16))
             spots = [(base + 8 * (hi - lo < w) + 0.12 * abs(j) + side, mid + 8 * j, y) for j in range(-n, n + 1)
                      for side, y in ((0, ay - h - 5), (1.5, ay + 5))]
+            cuts = [lo, *sorted(c[0] for c, e in borders if c[0] == e[0] and lo < c[0] < hi and c[1] < ay < e[1]), hi]
+            spots += [(base + side - 0.1, (a + b - w) / 2, y) for a, b in zip(cuts, cuts[1:]) if b - a > w + 12
+                      for side, y in ((0, ay - h - 5), (1.5, ay + 5))]     # centré entre deux bords de cadre
         else:
             lo, hi = min(ay, by), max(ay, by)
             if i == len(parts) - 1 and hi - lo > 50:      # au-dessus de la pointe
@@ -439,6 +442,9 @@ def _label_spot(pts, w, h, solid, labels, segs, borders, k, near):
             mid, n = (lo + hi - h) / 2, max(0, int((hi - lo - h - 4) / 16))
             spots = [(base + 0.12 * abs(j) + side, x, mid + 8 * j) for j in range(-n, n + 1)
                      for side, x in ((0, ax + 10), (0.7, ax - w - 10))]
+            cuts = [lo, *sorted(c[1] for c, e in borders if c[1] == e[1] and lo < c[1] < hi and c[0] < ax < e[0]), hi]
+            spots += [(base + side - 0.1, x, (a + b - h) / 2) for a, b in zip(cuts, cuts[1:]) if b - a > h + 12
+                      for side, x in ((0, ax + 10), (0.7, ax - w - 10))]
         for cost, x, y in spots:
             box = (x, y, x + w, y + h)
             for s in solid:
@@ -453,6 +459,8 @@ def _label_spot(pts, w, h, solid, labels, segs, borders, k, near):
             for s in borders:
                 if _touch(s, box, 3):
                     cost += 25
+                elif _touch(s, box, 9):                  # collé au bord d'un cadre
+                    cost += 2
             if best is None or cost < best[0]:
                 best = (cost, x, y)
     return best

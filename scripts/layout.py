@@ -126,6 +126,8 @@ class Placer:
         self.idle = [(i, j) for i, j in zip(idle, idle[1:]) if self.items[i].group == self.items[j].group]
         after = {i: [l.back for l in self.links if l.a == i] for i in self.ids}
         self.homeward = {id(l) for l in self.links if after.get(l.b) and all(after[l.b])}   # vers le départ d'une boucle
+        users = {i: {l.a for l in self.links if l.b == i} for i in self.ids if not after[i]}
+        self.shared = {id(l) for l in self.links if len(users.get(l.b, ())) > 1}   # données utilisées par plusieurs blocs
         rank, used, self.pos = _ranks(self.ids, self.links), {}, {}
         first = {}
         for i in self.ids:       # blocs d'un même cadre voisins dès le départ
@@ -161,7 +163,7 @@ class Placer:
         if dv and id(l) in self.axis:                    # le flux principal reste sur une ligne
             cost += 6
         if du < 0:
-            cost += 0.5 if id(l) in self.homeward else 5
+            cost += 0.5 if id(l) in self.homeward or id(l) in self.shared else 5
         elif du == 0:
             a = self.items.get(l.a)
             cost += 0.1 if a is not None and a.shape == "diamond" else self.side_cost
@@ -190,7 +192,7 @@ class Placer:
 
     def tidy_cost(self):
         """Ordre d'écriture respecté et colonnes homogènes : départage des dispositions équivalentes."""
-        cost = sum(1.2 for i, j in self.twins if self.pos[i][0] != self.pos[j][0])   # jumeaux : même colonne
+        cost = sum(3 for i, j in self.twins if self.pos[i][0] != self.pos[j][0])   # jumeaux : même colonne
         for i in self.alone:                             # bloc sans lien ni cadre : en marge, à la fin
             cost += sum(0.4 * (max(p[k] for p in self.pos.values()) - self.pos[i][k]) for k in (0, 1))
         for i, j in self.idle:                           # blocs sans lien d'un même cadre : côte à côte
@@ -212,7 +214,7 @@ class Placer:
         taken = set(self.pos.values())
         cost = sum(self.link_cost(l, taken) for l in self.links)
         if cost <= limit:
-            cost += (self.group_cost() if self.groups else 0) + self.tidy_cost()
+            cost += (self.group_cost() if self.groups else 0) + self.tidy_cost() + 12 * _hole(taken)
         return cost + self.cross_cost() if cost <= limit else cost
 
     def run(self, steps):
@@ -284,6 +286,24 @@ class Placer:
             if best == start:
                 break
         return best, dict(self.pos)
+
+
+def _hole(taken):
+    """Part de la grille prise par son plus grand rectangle de cases vides."""
+    us, vs = [p[0] for p in taken], [p[1] for p in taken]
+    u0, u1, v0, v1 = min(us), max(us), min(vs), max(vs)
+    n, best = v1 - v0 + 1, 0
+    deep = [0] * n                                       # cases vides à la suite, jusqu'au rang courant
+    for u in range(u0, u1 + 1):
+        deep = [0 if (u, v0 + k) in taken else deep[k] + 1 for k in range(n)]
+        for k in range(n):
+            low = deep[k]
+            for j in range(k, n):
+                low = min(low, deep[j])
+                if not low:
+                    break
+                best = max(best, low * (j - k + 1))
+    return best / (n * (u1 - u0 + 1))
 
 
 def _cross(a, b, c, d):
@@ -532,11 +552,11 @@ class Plan:
             if lw and len(segs) == 1 and segs[0][0]:
                 c0, c1 = sorted((segs[0][2] // 2, segs[0][3] // 2))
                 if c1 == c0 + 1:
-                    gx[c1] = max(gx[c1], lw + (58 if not pr[c0] + pl[c1] else 30 if pl[c1] else 46))
+                    gx[c1] = max(gx[c1], lw + (44 if pr[c0] and pl[c1] else 58))
             elif lw and len(segs) == 1:
                 r0, r1 = sorted((segs[0][2] // 2, segs[0][3] // 2))
                 if r1 == r0 + 1:
-                    gy[r1] = max(gy[r1], 74)
+                    gy[r1] = max(gy[r1], 74 if down_flow else 92)
             elif lw:                                  # coudé : le libellé tient à côté du trait vertical
                 for h, line, s, e in segs:
                     if not h and line % 2 == 0 and 0 < line // 2 < nc:
@@ -623,6 +643,23 @@ class Plan:
                     n += sum(_hit(s, t) for s in segs[k] for t in segs[j])
         return n
 
+    def void(self):
+        """Part du schéma prise par son plus grand rectangle vide."""
+        boxes = [(x - self.wd(i) / 2, y - self.items[i].h / 2, x + self.wd(i) / 2, y + self.items[i].h / 2)
+                 for i, (x, y) in self.center.items()]
+        boxes += [(min(a[0], b[0]) - 10, min(a[1], b[1]) - 10, max(a[0], b[0]) + 10, max(a[1], b[1]) + 10)
+                  for p in self.points.values() for a, b in zip(p, p[1:])]
+        x0, y0, x1, y1 = (f(b[k] for b in boxes) for k, f in enumerate((min, min, max, max)))
+        xs, best = sorted({b[k] for b in boxes for k in (0, 2)}), 0
+        for n, a in enumerate(xs):
+            for b in xs[n + 1:]:
+                if (b - a) * (y1 - y0) > best:
+                    low = y0
+                    for top, bottom in sorted((t, u) for l, t, r, u in boxes if l < b and r > a) + [(y1, y1)]:
+                        best = max(best, (b - a) * (top - low))
+                        low = max(low, bottom)
+        return best / max((x1 - x0) * (y1 - y0), 1)
+
     def _order_tracks(self):
         """Ordre des traits dans chaque couloir partagé : celui qui croise le moins."""
         for h, line, cluster in self.clusters:       # départ : écartement régulier
@@ -690,7 +727,7 @@ def solve(items, links, flow="down", ratio=None, keep=7, axis=False):
     steps = 400 + 150 * n
     found = {}
     max_v = 4 if flow == "down" else 5
-    main = main_path([i.id for i in items], links, [i.id for i in items if i.kind == "fin"]) if axis else ()
+    main = main_path([i.id for i in items], links, [i.id for i in items if i.kind in ("fin", "·end")]) if axis else ()
     for seed in range(7):
         p = Placer(items, links, seed, 1.5 if flow == "down" else 0.7, max_v, main)
         cost, pos = p.run(steps)
@@ -711,7 +748,7 @@ def solve(items, links, flow="down", ratio=None, keep=7, axis=False):
         want = ratio or (0.95 if flow == "down" else 1.7)
         bent = sum(cells[l.a][0 if flow == "down" else 1] != cells[l.b][0 if flow == "down" else 1] for l in main)
         plan.score = plan.cost + cost * 0.6 + 3 * bent + 6 * plan._crossings(plan.points) + \
-            3 * abs(math.log(r / want)) + 20 * (len(links) - len(plan.points))
+            3 * abs(math.log(r / want)) + 20 * (len(links) - len(plan.points)) + 20 * plan.void()
         plans.append(plan)
     plans.sort(key=lambda p: p.score)
     return plans

@@ -120,6 +120,52 @@ class Placement(unittest.TestCase):
                   and frame["x"] < t["x"] < frame["x"] + frame["width"] and frame["y"] < t["y"] < frame["y"] + frame["height"]]
         self.assertEqual(set(inside), {"API", "Base", "Serveur"})
 
+    def middle(self, text):
+        """{premier texte du bloc: centre}."""
+        out, data = {}, scene(text)
+        for e in data["elements"]:
+            if e["type"] in render.SHAPES and e["groupIds"]:
+                t = next((x["text"] for x in data["elements"] if x["type"] == "text" and x["groupIds"] == e["groupIds"]), None)
+                out.setdefault(t, (e["x"] + e["width"] / 2, e["y"] + e["height"] / 2))
+        return out
+
+    def test_donnees_partagees_entre_les_deux_services(self):
+        at = self.middle("""architecture Transcriptions
+client c = Client
+service api = API
+données s3 = Audio
+données pg = Jobs
+données file = File
+service w = Worker
+externe mail = Postmark
+c > api : envoie un fichier
+api > s3 : dépose l'audio
+api > pg : crée le job
+api > file : ajoute le job
+w > file : retire le job
+w > s3 : lit l'audio
+w > pg : écrit le texte
+w > mail : envoie le texte""")
+        middle = [at[t][0] for t in ("Audio", "Jobs", "File")]
+        self.assertTrue(at["API"][0] < min(middle) and max(middle) < at["Worker"][0], at)
+
+    def test_flux_principal_d_un_cycle_sur_une_ligne(self):
+        at = self.middle("""cycle Ticket
+initial a = Nouveau
+actif b = Assigné
+actif c = En cours
+attente d = En attente
+actif e = Résolu
+terminé f = Fermé
+a > b : assigner
+b > c : commencer
+c > d : demander une précision
+d > c : réponse reçue
+c > e : résoudre
+e > f : confirmer
+e > c : rouvrir""")
+        self.assertEqual(1, len({round(at[t][1]) for t in ("Nouveau", "Assigné", "En cours", "Résolu", "Fermé")}), at)
+
     def test_nom_de_cadre_jamais_barre_par_une_fleche(self):
         data = scene("architecture T\ncadre serveur = Serveur {\nservice api = API | FastAPI\ndonnées base = Base\ndonnées file = File\n"
                      "service notif = Notifications | Celery\n}\ncadre externes = Services externes {\nexterne gcal = Google Calendar\n"

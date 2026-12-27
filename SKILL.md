@@ -84,6 +84,8 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - **Rien d'inventé** : un sous-titre ou un libellé dit un fait de la demande ou du code, sinon pas de sous-titre.
 - **Titre** : le sujet avec les mots de la demande (« Commande en ligne : traitement »), 60 caractères au
   plus, sans phrase ni nom de type. Bloc : 1 à 3 mots, le détail (techno, rôle, rythme) en sous-titre.
+- Un bloc = ce qui tourne ou stocke à part. Une bibliothèque ou un modèle chargé dans un service va dans
+  son sous-titre (`ia worker = Worker | Whisper small`).
 - Une décision = un `choix` (« Stock suffisant ? »), jamais un post-it. Une routine réutilisée = un
   seul bloc, plusieurs flèches entrantes.
 - Libellés de lien seulement s'ils apportent quelque chose : oui / non, protocole, rythme, verbe court.
