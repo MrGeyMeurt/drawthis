@@ -11,7 +11,8 @@ script choisit couleurs, formes, tailles, écarts, flèches, légende et date, p
 
 ## Dessiner
 
-Ce fichier suffit : ne rien lire d'autre, ne rien vérifier ni installer par avance. Écrire la
+Ce fichier suffit : ne rien lire d'autre, ne rien vérifier ni installer par avance. Seule exception :
+le début du README du projet, si sa langue n'est pas déjà connue (voir Contenu). Écrire la
 description directement, sans brouillon : le soin va au plan. **Dans un même message, deux
 appels à la suite** : la commande (outil Bash), puis la lecture du PNG qu'elle produit (chemins absolus, sans `cd`).
 
@@ -161,8 +162,10 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - Bus d'événements, broker : `service` ; `données` pour ce qui conserve (base, fichiers, file, cache).
 - **La source est publique**, lisible dans le PNG : rien qui soit absent du schéma, ni IP, nom d'hôte,
   secret ou nom de personne que la demande ne donne pas à montrer. `--no-embed` seulement sur demande.
-- Français par défaut ; anglais si demandé, ou si le `CLAUDE.md` du projet le dit (ne jamais l'y écrire
-  soi-même). Excalidraw toujours ; Mermaid seulement sur demande.
+- Langue du schéma, la première qui répond : celle demandée ; celle que fixe le `CLAUDE.md` du projet (ne
+  jamais l'y écrire soi-même) ; celle du document qui reçoit le schéma ; celle du README du projet ; sinon
+  français. La langue de la conversation ne compte pas. En anglais : tous les textes, et l'option `{en}`.
+- Excalidraw toujours ; Mermaid seulement sur demande.
 - Dans un repo : `docs/diagrams/<nom-court>.png`, rien d'autre. Hors repo : proposer un emplacement.
 
 ## Avant de dessiner

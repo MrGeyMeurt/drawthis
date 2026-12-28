@@ -30,6 +30,9 @@ Demande-le simplement à Claude : « dessine l'archi de ce projet », « quels s
 ici, pour moi ou pour les partager ? », « planifions la feature X avec un workflow », « mets à jour
 le schéma stockage : ajoute le NAS », « en classique », « en anglais », ou tape `/drawthis`.
 
+Les textes du schéma suivent la langue des documents du projet (français s'il n'y en a pas). « En anglais »
+ou « en français » dans ta demande l'emporte toujours.
+
 Le PNG arrive dans `docs/diagrams/<nom>.png`. Il contient sa scène et sa source : tu peux l'ouvrir 
 et le modifier sur [excalidraw.com](https://excalidraw.com), demander à Claude de le mettre à jour, 
 ou le partager tel quel. Un outil de compression d'images supprime ces données. Si tu veux un PNG 
