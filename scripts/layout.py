@@ -223,7 +223,7 @@ class Router:
             if back:                                # boucle : par la gauche (plan en hauteur) ou par le haut
                 cost = 0 if d == (L if self.tall else U) else 0.8
             cost += self.used.get((e, d), 0) * (6 if block and self.items[e].pointy else 0.9)
-            if d in twin and not (block and self.items[e].pointy):
+            if d in twin:
                 cost = 0
             m = self.mid(e, axis)
             lo, hi = (y0, y1) if axis else (x0, x1)
@@ -423,7 +423,8 @@ class Plan:
             size[t] = max(size[t], natural[i])
         if not axis:                                 # rectangles d'une colonne, et de colonnes proches : même largeur
             self.wide_rect = [max([natural[i] for i, k in single.items() if k == t and self._fills(i)], default=0) for t in range(n)]
-            for t in sorted(range(n), key=lambda t: -self.wide_rect[t]):
+            bars = {t for t in range(n) if all(self.router.stretch[i][1] for i, k in single.items() if k == t)}
+            for t in sorted(set(range(n)) - bars, key=lambda t: -self.wide_rect[t]):     # seul et étiré en hauteur : barre étroite
                 w = self.wide_rect[t]
                 self.wide_rect[t] = max([v for v in self.wide_rect if w and w < v <= w * 1.7], default=w)
                 size[t] = max(size[t], self.wide_rect[t])
@@ -581,6 +582,15 @@ class Plan:
                     mid.append(self.lines[axis][lo + hi + 1])
             self.size[i], self.center[i] = tuple(dims), tuple(mid)
         self._even_rows()
+        for k, segs in self.segs.items():            # point de début ou de fin : près de son bloc
+            for dot, e in ((self.links[k].a, self.links[k].b), (self.links[k].b, self.links[k].a)):
+                if len(segs) == 1 and e in self.items and self.items[dot].shape == "dot" if dot in self.items else False:
+                    axis = 0 if segs[0][0] else 1
+                    away = self.size[e][axis] / 2 + self.size[dot][axis] / 2 + 48 + self.items[e].below * axis
+                    side = 1 if self.center[dot][axis] > self.center[e][axis] else -1
+                    c = list(self.center[dot])
+                    c[axis] = self.center[e][axis] + side * min(away, abs(c[axis] - self.center[e][axis]))
+                    self.center[dot] = tuple(c)
         self.frame = {}
         for g in sorted(self.groups, key=lambda g: -len(self.groups[g][1])):      # du plus petit au plus grand
             c0, c1, r0, r1 = self.groups[g][2]
@@ -617,7 +627,11 @@ class Plan:
         """Point d'accroche sur le bord de e, côté droite/bas si plus."""
         axis = 0 if horiz else 1
         if e in self.items:
-            half = self.size[e][axis] / 2 + ARROW_GAP
+            half, off = self.size[e][axis] / 2, abs(coord - self.center[e][1 - axis]) / (self.size[e][1 - axis] / 2)
+            if off < 1 and self.items[e].pointy:     # à côté de la pointe : sur le contour
+                half *= 1 - off if self.items[e].shape == "diamond" else (1 - off * off) ** 0.5
+                half += ARROW_GAP if off > 0.01 else 0           # bord en biais : même jour visible qu'à la pointe
+            half += ARROW_GAP
             if not horiz and plus:                   # départ sous un badge
                 half += self.items[e].below
             v = self.center[e][axis] + (half if plus else -half)
@@ -639,7 +653,10 @@ class Plan:
         jobs = []
         for h, line, units in self.clusters:
             free = [u for u in units if not fixed(u)]
-            if len(free) < len(units):
+            ends = [{(self.links[k].a, self.links[k].b) for k, _ in u} for u in units]
+            if not free and len(units) == 2 and {(b, a) for a, b in ends[0]} == ends[1]:      # aller-retour
+                free, slots = units, [-11, 11]
+            elif len(free) < len(units):
                 slots = [s * STEP for s in (-1, 1, -2, 2, -3, 3)][:max(len(free), 2)]
             else:
                 room = min([200] + [self.size[e][1 if h else 0] - 28 for u in units for k, n in u

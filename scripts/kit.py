@@ -515,7 +515,7 @@ class Diagram:
 
     # ---------------------------------------------------------------- légende et sortie
     def legend(self, items, gap=60):
-        """items : (couleur, libellé) pour une case, ou ("ligne", couleur_lien, pointillé:bool, libellé).
+        """items : (couleur, libellé) pour une case, (couleur, libellé, True) en pointillés, ou ("ligne", couleur_lien, pointillé:bool, libellé).
         Placée 60 px sous le contenu et centrée sur lui, espacée selon la largeur réelle des libellés."""
         self._legend = (items, gap)
 
@@ -534,9 +534,10 @@ class Diagram:
                          strokeStyle="dashed" if dashed else "solid", content=False)
                 t = self.text(lab, x + 38, y + 2, SUBT, SUB, align="left", content=False)
             else:
-                col, lab = it
+                col, lab, dashed = (*it, False)[:3]
                 bg, st = COLORS[col]
-                self._el("rectangle", x, y, 24, 24, backgroundColor=bg, strokeColor=st, content=False)
+                self._el("rectangle", x, y, 24, 24, backgroundColor=bg, strokeColor=st, content=False,
+                         **({"strokeStyle": "dashed"} if dashed else {}))
                 t = self.text(lab, x + 34, y + 2, SUBT, SUB, align="left", content=False)
             x = t["x"] + t["width"] + 40
         dx = (x0 + x1) / 2 - (x - 40) / 2

@@ -179,6 +179,34 @@ class Placement(unittest.TestCase):
                    "plan {\nq a\nb .\nr z\n}")
         self.assertEqual(4, sum(e["endArrowhead"] == "arrow" for e in self.arrows))      # une seule pointe sur « Livré ? »
 
+    def test_aller_retour_avec_une_decision(self):
+        """Décision et étape reliées dans les deux sens : deux traits distincts, qui touchent le losange."""
+        self.boxes("workflow T\nchoix c = Rendu ?\nétape r = Relance\nfin f = Fini\nc > f : oui\nc > r : non\nr > c : revérifier\n"
+                   "plan {\nc r\nf .\n}")
+        flat = [e["y"] for e in self.arrows if e["height"] < 1]
+        self.assertEqual(len(flat), 2)
+        self.assertGreater(abs(flat[0] - flat[1]), 15)
+
+    def test_point_de_fin_pres_de_son_etat(self):
+        """Le double cercle reste à côté de son bloc, même dans une colonne large."""
+        self.boxes("cycle T\ninitial d = Déposé avec un long nom\nactif e = En cours\nterminé x = Abandonné\nd > e\ne > x\n"
+                   "plan {\nd . e\n. x .\n}")
+        self.assertLess(max(e["width"] + e["height"] for e in self.arrows if e["points"][0][1] == e["points"][-1][1] and e["x"] < 0 or len(e["points"]) == 2 and e["width"] < 200), 100)
+
+    def test_bloc_partage_en_barre_etroite(self):
+        """Seul dans sa colonne et étiré en hauteur, un bloc garde la largeur de son texte."""
+        b = self.boxes("architecture T\nclient a = Client au nom long\nclient b = Autre client\nservice s = API\ndonnées d = Base\n"
+                       "a > s\nb > s\ns > d\nplan {\na s d\nb s .\n}")
+        self.assertLess(b["API"][2] - b["API"][0], b["Autre client"][2] - b["Autre client"][0])
+        self.assertGreater(b["API"][3] - b["API"][1], b["Autre client"][3] - b["Autre client"][1])
+
+    def test_prevu_en_legende_comme_un_bloc(self):
+        """« prévu » : une case en pointillés, pas un trait."""
+        self.boxes("infra T\nservice a = A\nappareil b = B {prévu}\na -- b\nplan {\na b\n}")
+        t = next(e for e in self.data["elements"] if e.get("text") == "prévu")
+        self.assertTrue([e for e in self.data["elements"] if e["type"] == "rectangle" and e["width"] == 24
+                         and e["strokeStyle"] == "dashed" and abs(e["x"] + 34 - t["x"]) < 1])
+
     def test_pairs_a_egale_distance(self):
         """Trois sources l'une sous l'autre : mêmes écarts, même si une flèche verticale passe à côté."""
         b = self.boxes("architecture T\nclient a = A\nclient b = B\nclient c = C\nservice x = X\nservice y = Y\nservice z = Z\n"

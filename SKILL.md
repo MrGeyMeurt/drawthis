@@ -48,7 +48,8 @@ ligne permis), puis relire le PNG dans le même message. 3 essais au plus ; s'il
 
 Première ligne : `<type> <Titre> {options}`. Une ligne par bloc : `rôle id = Titre | sous-titre {attributs}`.
 Une ligne par lien : `a > b : libellé` ; `a, b > c` et `a > b > c` sont permis (le libellé va au dernier
-lien). Un lien se lit « a libellé b » : `worker > file : consomme`, pas l'inverse. `~>` = pointillés,
+lien). Un lien se lit « a libellé b » : `worker > file : consomme`, pas l'inverse. Un appareil commandé reçoit
+la flèche (`broker > pompe`), un capteur l'envoie (`sonde > broker`). `~>` = pointillés,
 `a -- b` = trait sans flèche (câble).
 Boucles, points de début et de fin, légende : automatiques.
 
@@ -149,7 +150,8 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - Une fin négative (refus, abandon) : `fin x = Refusée {rouge}` et `légende rouge = refus`.
 - Une décision = un `choix` (« Stock suffisant ? »), jamais un post-it. Une routine réutilisée = un
   seul bloc, plusieurs flèches entrantes.
-- Libellés de lien seulement s'ils apportent quelque chose : oui / non, protocole, rythme, verbe court.
+- Libellés de lien seulement s'ils apportent quelque chose : oui / non, rythme, protocole, ou ce qui passe en
+  2 à 4 mots (« envoie l'audio », plus clair que « HTTP »). Dans un `cycle`, chaque transition dit son déclencheur.
   Un fait s'écrit une fois : sur la flèche (« après 14 jours ») ou dans le bloc, pas les deux.
 - Une couleur de lien = un sens, le même partout : tous les câbles pareils, l'alimentation dans une autre couleur.
 - Bus d'événements, broker : `service` ; `données` pour ce qui conserve (base, fichiers, file, cache).

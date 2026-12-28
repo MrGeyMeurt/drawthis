@@ -235,7 +235,7 @@ def _diagram(doc):
                    date=False if "sans date" in o else date)
 
 
-def _legend(d, doc, roles, links, colors):
+def _legend(d, doc, roles, links, colors, planned):
     """Légende déduite des rôles et des traits utilisés, dès 4 couleurs ou un trait à expliquer."""
     en = d.lang == "en"
     names, custom = {}, {key(k): v for k, v in doc["legend"].items()}
@@ -250,6 +250,8 @@ def _legend(d, doc, roles, links, colors):
     items = [(c, custom.get(c) or ", ".join(names[c])) for c in ORDER if c in names]
     if "ia" in roles:
         items = [(c, n + (" (✦ = AI model)" if en else " (✦ = modèle IA)") if c == _color(doc["kind"], "ia") and c not in custom else n) for c, n in items]
+    if planned:                                      # case en pointillés, comme le bloc : pas un trait
+        items.append((planned, custom.get("~gris") or ("planned" if en else "prévu"), True))
     lines = {}
     for color, dashed, what in links:
         if color != "noir" or dashed or ">noir" in custom:
@@ -268,7 +270,7 @@ def _legend(d, doc, roles, links, colors):
                 label.append(words[0])
             label = " ".join(label) or ("backup" if en else "sauvegarde") * (color == "orange") or ", ".join(known[:2])
         items.append(("ligne", color, dashed, label))
-    if len(names) > 3 or any(i[0] == "ligne" for i in items) or custom:
+    if len(names) > 3 or planned or lines and any(i[0] == "ligne" for i in items) or custom:
         d.legend(items)
 
 
@@ -451,9 +453,8 @@ def _draw(doc, nodes, links, lks, plan):
             d.text(text, x, y, SUBT, LINKS[color] if color != "noir" else SUB, align="left")
     real = [n for n in nodes if not n["role"].startswith("·")]
     roles = ["erreur" if n["role"] == "fin" and n["color"] == "rouge" else n["role"] for n in real]
-    if any(n.get("planned") and not n["badge"] for n in real) and not any(s[:2] == ("gris", True) for s in styles):
-        styles.append(("gris", True, "planned" if en else "prévu"))
-    _legend(d, doc, roles, styles, [n["color"] for n in real])
+    planned = next((n["color"] for n in real if n.get("planned") and not n["badge"]), None)
+    _legend(d, doc, roles, styles, [n["color"] for n in real], not any(s[:2] == ("gris", True) for s in styles) and planned)
     return d
 
 
