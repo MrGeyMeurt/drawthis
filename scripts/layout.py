@@ -409,6 +409,9 @@ class Plan:
         lines = {}
         for k, segs in self.segs.items():
             for n, (h, line, s, e) in enumerate(segs):
+                way = 0.5 if e > s else -0.5         # une flèche s'arrête au bord d'un cadre : rien à éviter dedans
+                s += way * (n == 0 and self.links[k].a in self.groups)
+                e -= way * (n == len(segs) - 1 and self.links[k].b in self.groups)
                 lines.setdefault((h, line), []).append((min(s, e), max(s, e), k, n))
         self.clusters, self.off, self.load = [], {}, {}
         for (h, line), lst in lines.items():
@@ -634,9 +637,10 @@ class Plan:
                     axis = 0 if segs[0][0] else 1
                     away = self.size[e][axis] / 2 + self.size[dot][axis] / 2 + 48 + self.items[e].below * axis
                     side = 1 if self.center[dot][axis] > self.center[e][axis] else -1
-                    c = list(self.center[dot])
-                    c[axis] = self.center[e][axis] + side * min(away, abs(c[axis] - self.center[e][axis]))
+                    c = list(self.center[e])         # en face du milieu de son bloc, même étiré
+                    c[axis] += side * min(away, abs(self.center[dot][axis] - c[axis]))
                     self.center[dot] = tuple(c)
+                    self.off[k, 0] = c[1 - axis] - self.lines[1 - axis][segs[0][1]]
         self.frame = {}
         for g in sorted(self.groups, key=lambda g: -len(self.groups[g][1])):      # du plus petit au plus grand
             c0, c1, r0, r1 = self.groups[g][2]
@@ -660,8 +664,8 @@ class Plan:
         return out
 
     def _even_rows(self):
-        """Mêmes écarts entre les blocs d'une rangée : cadre d'une seule rangée où aucun trait ne passe de haut
-        en bas, puis bloc sans lien, seul dans sa colonne, entre deux voisins."""
+        """Mêmes écarts entre blocs voisins : cadre d'une seule rangée où aucun trait ne passe de haut en bas, puis
+        blocs sans lien et alignés avec aucun autre, entre deux voisins de leur rangée ou de leur colonne."""
         for g, (members, _, (c0, c1, r, last)) in self.groups.items():
             row = sorted(members, key=lambda i: self.areas[i][0])
             if len(row) < 3 or r != last or any(g in up for _, up, _ in self.groups.values()) or \
@@ -674,13 +678,26 @@ class Plan:
                 self.center[i] = (x + self.size[i][0] / 2, self.center[i][1])
                 x += self.size[i][0] + free
         linked = {e for l in self.links for e in (l.a, l.b)}
-        at = {(a[0], a[2]): i for i, a in self.areas.items() if a[0] == a[1] and a[2] == a[3]}
-        for (t, r), i in at.items():
-            a, b = at.get((t - 1, r)), at.get((t + 1, r))
-            if a and b and i not in linked and sum(abs(c[0] - self.center[i][0]) < 1 for c in self.center.values()) == 1 and \
-                    self.items[a].group == self.items[i].group == self.items[b].group:
-                x0, x1 = self.center[a][0] + self.size[a][0] / 2, self.center[b][0] - self.size[b][0] / 2
-                self.center[i] = ((x0 + x1) / 2, self.center[i][1])
+        for axis in (0, 1):
+            at = {(a[2 * axis], a[2 - 2 * axis]): i for i, a in self.areas.items() if a[0] == a[1] and a[2] == a[3]}
+            loose = {i for i in at.values() if i not in linked and
+                     sum(abs(c[axis] - self.center[i][axis]) < 1 for c in self.center.values()) == 1}
+            for (t, r), i in sorted(at.items()):
+                run = [i]                            # d'un bloc tenu en place au suivant
+                while (len(run) == 1 or run[-1] in loose) and (t + len(run), r) in at and \
+                        self.items[at[t + len(run), r]].group == self.items[i].group:
+                    run.append(at[t + len(run), r])
+                before = at.get((t - 1, r))
+                if len(run) < 3 or i in loose and before and self.items[before].group == self.items[i].group:
+                    continue
+                size = [self.size[j][axis] + self.items[j].below * axis for j in run]
+                x = self.center[i][axis] - self.size[i][axis] / 2
+                gap = (self.center[run[-1]][axis] + self.size[run[-1]][axis] / 2 + self.items[run[-1]].below * axis - x - sum(size)) / (len(run) - 1)
+                for j, s in zip(run, size):
+                    c = list(self.center[j])
+                    c[axis] = x + self.size[j][axis] / 2
+                    self.center[j] = tuple(c)
+                    x += s + gap
 
     # ---------------------------------------------------------------- points des liens
     def _points(self, k):

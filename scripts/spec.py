@@ -226,7 +226,8 @@ def _wrap(s, limit):
     if len(words) < 2:
         return s
     cut = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))))
-    return (" ".join(words[:cut]) + "\n" + " ".join(words[cut:])).replace("\u00a0", " ")
+    lines = " ".join(words[:cut]), " ".join(words[cut:])                       # « a · b » coupé : le point disparaît
+    return "\n".join(line.strip("· ") for line in lines).replace("\u00a0", " ")
 
 
 def _diagram(doc):

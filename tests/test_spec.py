@@ -202,6 +202,24 @@ class Placement(unittest.TestCase):
         a, b, c = at["Home Assistant complet"], at["B"], at["C"]
         self.assertAlmostEqual(b[0] - a[2], c[0] - b[2], delta=1)
 
+    def test_ecarts_egaux_aussi_en_hauteur(self):
+        """Un disque plus haut dans la colonne d'à côté n'espace pas les blocs sans lien de la première colonne."""
+        at = self.boxes("infra T\ncadre B {\nservice a = A\nservice b = B1\nservice c = C\nservice d = D\n}\ndisque e = E | un | deux\ndisque f = F\n"
+                        "appareil g = G\nf > g\nplan {\na e .\nb . .\nc . .\nd f g\n}")
+        col = [at[t] for t in ("A", "B1", "C", "D")]
+        gaps = [y[1] - x[3] for x, y in zip(col, col[1:])]
+        self.assertAlmostEqual(min(gaps), max(gaps), delta=1)
+
+    def test_fleches_de_part_et_d_autre_d_un_cadre_alignees(self):
+        """Elles s'arrêtent à ses bords : rien à éviter dedans."""
+        self.boxes("infra T\nappareil a = A\ncadre B {\nservice x = X\nservice y = Y\n}\ndisque d = D\na > B\nB > d\n"
+                   "plan {\na x d\na y d\n}")
+        self.assertAlmostEqual(self.arrows[0]["y"], self.arrows[1]["y"], delta=1)
+
+    def test_libelle_coupe_sans_point_median_en_bout_de_ligne(self):
+        self.assertEqual(spec._wrap("SFTP · sous-compte", 10), "SFTP\nsous-compte")
+        self.assertEqual(spec._wrap("SFTP · clé", 30), "SFTP · clé")
+
     def test_libelles_face_a_face_separes(self):
         """« envoie » à droite d'une flèche, « nouvelle photo » à gauche de la suivante : pas une seule phrase."""
         self.boxes("architecture T\nservice s = API\nexterne m = Mail\nia v = Vision\ns > m : envoie\ns > v : nouvelle photo\n"
@@ -234,6 +252,11 @@ class Placement(unittest.TestCase):
         self.boxes("cycle T\ninitial d = Déposé avec un long nom\nactif e = En cours\nterminé x = Abandonné\nd > e\ne > x\n"
                    "plan {\nd . e\n. x .\n}")
         self.assertLess(max(e["width"] + e["height"] for e in self.arrows if e["points"][0][1] == e["points"][-1][1] and e["x"] < 0 or len(e["points"]) == 2 and e["width"] < 200), 100)
+
+    def test_point_de_fin_en_face_du_milieu_d_un_bloc_etire(self):
+        at = self.boxes("cycle T\ninitial a = A\nactif b = Relu par plusieurs personnes\nterminé r = Rejeté\na > r\nb > r\na > b : soumis\nplan {\nr r\na b\n}")
+        dot = next(e for e in self.arrows if len(e["points"]) == 2 and e["y"] <= at["Rejeté"][1])
+        self.assertAlmostEqual(dot["x"], (at["Rejeté"][0] + at["Rejeté"][2]) / 2, delta=1)
 
     def test_bloc_partage_en_barre_etroite(self):
         """Seul dans sa colonne et étiré en hauteur, un bloc garde la largeur de son texte."""
