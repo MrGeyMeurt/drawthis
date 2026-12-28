@@ -178,6 +178,11 @@ class Placement(unittest.TestCase):
         at = self.boxes("architecture T\nservice h = Bus\nservice a = Encodage des fichiers\nservice b = B\na > h\nb > h\nplan {\nh h\na b\n}")
         self.assertEqual((at["Bus"][0], at["Bus"][2]), (at["Encodage des fichiers"][0], at["B"][2]))
 
+    def test_bloc_etire_reste_dans_ses_cases(self):
+        """Relié à une seule de ses colonnes, plus étroite que son texte : il s'élargit à l'opposé de son voisin."""
+        at = self.boxes("cycle T\nactif a = A\nactif b = Bloc | géré par une équipe entière\nactif c = C\nactif d = D\nb > c\nplan {\na b b b\n. c . d\n}")
+        self.assertGreater(at["Bloc"][0], at["A"][2])
+
     def test_ecart_compte_depuis_le_bord_du_bloc(self):
         """Un voisin plus large dans la colonne n'allonge pas la flèche des autres rangées."""
         text = "architecture T\nservice a = A\nservice b = B\nservice c = Titre assez long\nservice d = Titre assez long aussi\na > b : lit les données\n"

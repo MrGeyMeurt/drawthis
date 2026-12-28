@@ -621,8 +621,8 @@ class Plan:
                     ends = self._reach(i, axis) or [((start + end) / 2, 0)]
                     lo, hi = min(x - w for x, w in ends), max(x + w for x, w in ends)
                     more = max(natural - (hi - lo), 0) / 2
-                    start, end = max(start, lo - more), min(end, hi + more)
-                    start = min(start, end - natural)
+                    first, start, end = start, max(start, lo - more), min(end, hi + more)
+                    start = max(first, min(start, end - natural))        # sans déborder de ses cases
                     end = max(end, start + natural)
                     dims.append(end - start)
                     mid.append((start + end) / 2)
