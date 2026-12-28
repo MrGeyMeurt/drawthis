@@ -70,6 +70,14 @@ def even_widths(items, near):
         i.w = best[-1][2][i.w]
 
 
+def even_heights(items, areas):
+    """Blocs semblables d'une même rangée : même hauteur (une ligne de texte de plus ou de moins)."""
+    high = {i.id: max(j.h for j in items if j.shape == i.shape and areas[j.id][2:] == areas[i.id][2:] and j.h <= i.h * 1.4)
+            for i in items if i.shape in ("rect", "cylinder")}
+    for i in items:
+        i.h = high.get(i.id, i.h)
+
+
 def find_back(ids, links, first=()):
     """Marque les liens qui remontent le flux (boucles), par parcours en profondeur : blocs `first`,
     puis entrées du flux, puis ordre d'écriture."""
@@ -184,6 +192,7 @@ class Router:
         self.busy = {(x, y): i for i, (c0, c1, r0, r1) in areas.items()
                      for x in range(2 * c0 + 1, 2 * c1 + 2) for y in range(2 * r0 + 1, 2 * r1 + 2)}
         self.stretch = {i: (self._pulled(i, 0), self._pulled(i, 1)) for i in areas}
+        self.hull = {(i, axis): self._needed(i, axis) for i in areas for axis in (0, 1) if self.stretch[i][axis]}
         self.trunk = self._trunks()
         self.paths = {}
 
@@ -207,6 +216,19 @@ class Router:
                 if (side[1] < mine[0] or side[0] > mine[1]) and m != self.mid(i, axis) and 2 * lo < m < 2 * hi + 2:
                     return True
         return False
+
+    def _needed(self, i, axis):
+        """Lignes entre lesquelles un bloc étiré doit s'étendre, au plus court, pour faire face à tous ses voisins."""
+        lo, hi = 2 * self.box[i][2 * axis] + 1, 2 * self.box[i][2 * axis + 1] + 1
+        first, last = [], []
+        for o in {l.b if l.a == i else l.a for l in self.links if i in (l.a, l.b)} - {i}:
+            side, mine = self.box[o][2 - 2 * axis:4 - 2 * axis], self.box[i][2 - 2 * axis:4 - 2 * axis]
+            m = self.mid(o, axis)
+            a, b = (2 * self.box[o][2 * axis] + 1, 2 * self.box[o][2 * axis + 1] + 1) if o in self.groups or self.stretch[o][axis] else (m, m)
+            if (side[1] < mine[0] or side[0] > mine[1]) and max(a, lo) <= min(b, hi):
+                first.append(min(b, hi))
+                last.append(max(a, lo))
+        return tuple(sorted((min(first), max(last))))
 
     def _trunks(self):
         """Liens qui peuvent partager un tronc : même style, même départ (« a ») ou même arrivée (« b »)."""
@@ -243,7 +265,8 @@ class Router:
             lo, hi = (y0, y1) if axis else (x0, x1)
             for t in range(lo, hi + 1) if not block or self.stretch[e][axis] else (m,):
                 p = {R: (x1, t), L: (x0, t), D: (t, y1), U: (t, y0)}[d]
-                out[p, d] = cost + 0.12 * abs(t - m)
+                near = self.hull.get((e, axis))
+                out[p, d] = cost + (0.1 * max(near[0] - t, t - near[1], 0) + 0.01 * abs(t - m) if near else 0.12 * abs(t - m))
         return out
 
     def _load(self, skip):
@@ -354,6 +377,7 @@ class Plan:
         self.wide = dict(wide)                       # largeur minimale d'un cadre, pour son nom
         self.items, self.links = {i.id: i for i in items}, links
         self.areas = tighten(read_plan(rows, [i.id for i in items]), links)
+        even_heights([i for i in items if i.kind != "note"], self.areas)
         self.groups = frames(items, links, self.areas, dict(names))
         self.router = Router(self.areas, self.items, links, self.groups)
         self.router.run()
@@ -509,6 +533,12 @@ class Plan:
         dots = [all(self.items[i].shape == "dot" for i, a in self.areas.items() if a[2 * axis] <= t <= a[2 * axis + 1]) for t in range(n)]
         free = [[0] * lanes for _ in range(n)]       # écart libre voulu, rangée par rangée
         along = [0] * n                              # écart voulu par les traits qui longent le couloir
+        slack = [[[0] * lanes for _ in range(n)] for _ in (0, 1)]      # du bord d'un bloc à celui de sa colonne, des deux côtés
+        for i, a in self.areas.items():
+            if a[2 * axis] == a[2 * axis + 1]:
+                t, room = a[2 * axis], (size[a[2 * axis]] - (self.items[i].h if axis else self.items[i].w)) / 2
+                for r in range(a[2 - 2 * axis], a[3 - 2 * axis] + 1):
+                    slack[0][t][r], slack[1][t][r] = 0 if before[t][r] else room, 0 if after[t][r] else room
         for t in range(1, n):
             for r in range(lanes):
                 pad = after[t - 1][r] + before[t][r]
@@ -541,7 +571,7 @@ class Plan:
         inner, lead = [0] * n, [0] * n
         for t in range(1, n):
             left = [a + b for a, b in zip(after[t - 1], low[t - 1])]
-            inner[t] = max(NEAR, *(a + f + b for a, f, b in zip(left, free[t], before[t])))
+            inner[t] = max(NEAR, *(a + f + b - s0 - s1 for a, f, b, s0, s1 in zip(left, free[t], before[t], slack[1][t - 1], slack[0][t])))
             if along[t]:                             # couloir dégagé sur toute sa longueur
                 inner[t] = max(inner[t], max(left) + along[t] + max(before[t]))
         for t in range(1, n) if not axis else ():    # libellés de flèches verticales voisines, l'un face à l'autre
@@ -624,7 +654,7 @@ class Plan:
             for n, e, o in ((0, self.links[k].a, self.links[k].b), (-1, self.links[k].b, self.links[k].a)):
                 if e == i and segs[n][0] == (axis == 1):
                     line, half = segs[n][1], EDGE
-                    if o in self.items and self.areas[o][2 * axis] + self.areas[o][2 * axis + 1] + 1 == line and not self.items[o].pointy:
+                    if o in self.items and not self.items[o].pointy and (axis or sum(self.areas[o][:2]) + 1 == line):
                         half = (self.items[o].h if axis else self.items[o].w) / 2
                     out.append((self.lines[axis][line], half))
         return out

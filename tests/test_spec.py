@@ -166,7 +166,7 @@ class Placement(unittest.TestCase):
         self.assertEqual((a[0] + a[2], b[0] + b[2]), (c[0] + c[2], d[0] + d[2]))          # centrés l'un sous l'autre
         self.assertEqual([x[2] - x[0] for x in (a, c, d)], [spec.MIN_W] * 3)              # pas élargis par leur voisin
         self.assertEqual({len(e["points"]) for e in self.arrows}, {2})
-        self.assertEqual(1, len({round(x[3] - x[1]) for x in at.values()}))
+        self.assertEqual([round(x[3] - x[1]) for x in (a, b, c, d)], [76, 76, 56, 56])   # même hauteur par rangée
 
     def test_largeurs_proches_rendues_egales(self):
         """Presque pareil se voit : une seule largeur, sauf pour un texte nettement plus long."""
@@ -177,6 +177,24 @@ class Placement(unittest.TestCase):
     def test_bloc_etire_cale_sur_ses_voisins(self):
         at = self.boxes("architecture T\nservice h = Bus\nservice a = Encodage des fichiers\nservice b = B\na > h\nb > h\nplan {\nh h\na b\n}")
         self.assertEqual((at["Bus"][0], at["Bus"][2]), (at["Encodage des fichiers"][0], at["B"][2]))
+
+    def test_ecart_compte_depuis_le_bord_du_bloc(self):
+        """Un voisin plus large dans la colonne n'allonge pas la flèche des autres rangées."""
+        text = "architecture T\nservice a = A\nservice b = B\nservice c = Titre assez long\nservice d = Titre assez long aussi\na > b : lit les données\n"
+        length = []
+        for plan in ("plan {\na b\n}", "plan {\na b\nc d\n}"):
+            self.boxes((text if "c" in plan else text.replace("service c = Titre assez long\nservice d = Titre assez long aussi\n", "")) + plan)
+            length.append(self.arrows[0]["width"])
+        self.assertAlmostEqual(length[0], length[1], delta=1)
+
+    def test_blocs_etires_relies_la_ou_ils_s_etirent_le_moins(self):
+        at = self.boxes("architecture T\nservice x = X\nservice d = D\nservice h = H\nservice e = E\nservice f = F\nx > d\nh > d\nh > e\nh > f\n"
+                        "plan {\nx d . .\n. d h e\n. d h f\n}")
+        self.assertAlmostEqual(at["D"][3], at["E"][3], delta=1)                            # pas plus bas que la première rangée de H
+        at = self.boxes("architecture T\nclient a = A\nclient b = B\nclient c = C\nservice h = H\nservice k = K\nservice x = X\nservice y = Y\n"
+                        "a > h\nb > h\nc > h\nh > k\nk > x\nk > y\nplan {\na b c\nh h h\nk k k\nx . y\n}")
+        mid = [e["x"] for e in self.arrows if abs(e["x"] - (at["B"][0] + at["B"][2]) / 2) < 2]
+        self.assertEqual(len(mid), 2)                                                      # à égalité : au milieu
 
     def test_ecarts_egaux_malgre_des_largeurs_differentes(self):
         at = self.boxes("infra T\nservice a = Home Assistant complet\nservice b = B\nservice c = C\ndisque d = Disque des sauvegardes\n"

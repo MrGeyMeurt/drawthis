@@ -110,7 +110,8 @@ appli  api  file    .
 3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée), les uns sous les autres.
 4. **Bloc partagé étendu** : son mot répété en face de chacun de ses voisins (`api` ci-dessus, un
    broker, une base lue par trois services). Les cases répétées forment un rectangle. Un bloc qui n'a
-   qu'un voisin de ce côté garde une seule case.
+   qu'un voisin de ce côté garde une seule case. Une file qui mène à un cadre se répète tout entière
+   sur les mêmes rangées (`switch carte`, `switch carte`) : ses blocs gardent leur hauteur.
 5. **Choix** : la suite normale dessous, l'autre issue à droite, sur la même rangée, au plus près de
    l'endroit où elle rejoint le flux. Deux boucles ou plus : de côtés différents.
 6. **Cadre** = rectangle de cases sans aucun étranger dedans ; ce qui est dehors se range sur les bords,

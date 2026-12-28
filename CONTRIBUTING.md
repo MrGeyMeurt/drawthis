@@ -28,10 +28,11 @@ placement s'applique aussi aux anciens schémas dès qu'ils sont re-rendus.
 
 Qui est à côté de qui se décide dans le `plan { … }` de la description, écrit par Claude selon les règles
 de `SKILL.md` ; `layout.py` ne déplace jamais un bloc. Il garantit le reste : largeur au plus près du
-texte (120 px au moins, largeurs proches rendues égales), même hauteur, écarts réguliers, bloc partagé
-étiré pour garder les flèches droites, aucun étranger dans un cadre (refusé avec un message), liens à
-angle droit avec le moins de coudes et de croisements. Un schéma mal composé se corrige dans le plan ; un
-défaut qui revient sur plusieurs plans, dans `layout.py`.
+texte (120 px au moins, largeurs proches rendues égales), même hauteur par rangée, écarts réguliers
+comptés depuis le bord des blocs, bloc partagé étiré juste assez pour garder les flèches droites, aucun
+étranger dans un cadre (refusé avec un message), liens à angle droit avec le moins de coudes et de
+croisements. Un schéma mal composé se corrige dans le plan ; un défaut qui revient sur plusieurs plans,
+dans `layout.py`.
 
 ## Tests
 

@@ -356,10 +356,6 @@ def _graph(doc):
             n["title"] = "✦ " + n["title"]
         w, h = Diagram.size_for(n["title"], n["sub"], n["shape"], MIN_W)
         items.append(layout.Item(n["id"], w, h, n["shape"], n["group"], n["role"], 36 if n["badge"] else 0))
-    for shape in ("rect", "cylinder"):               # blocs semblables : même hauteur
-        same = [i for i in items if i.shape == shape]
-        for i in same:
-            i.h = max(j.h for j in same if j.h <= i.h * 1.4)
     for shapes, near in ((("rect", "cylinder"), 40), (("diamond",), 72), (("ellipse",), 56)):      # 40 px de texte
         layout.even_widths([i for i in items if i.shape in shapes], near)
     for nid, target, text in doc["notes"]:           # post-it : bloc relié par une ligne de rappel
