@@ -40,6 +40,21 @@ class Link:
 
     def __init__(self, a, b, lw=0, back=False, weight=1.0):
         self.a, self.b, self.lw, self.back, self.weight = a, b, lw, back, weight
+        self.src = self
+
+
+def flatten(links, items):
+    """Liens entre blocs : un lien vers un cadre devient un lien vers chacun de ses blocs (src = lien d'origine)."""
+    inside = {}
+    for i in items:
+        for g in i.group:
+            inside.setdefault(g, []).append(i.id)
+    out = []
+    for l in links:
+        for a, b in itertools.product(inside.get(l.a, [l.a]), inside.get(l.b, [l.b])):
+            out.append(l if (a, b) == (l.a, l.b) else Link(a, b, weight=l.weight))
+            out[-1].src = l
+    return out
 
 
 def find_back(ids, links, first=()):
@@ -57,7 +72,7 @@ def find_back(ids, links, first=()):
         state[i] = 1
         for l in out[i]:
             if state.get(l.b) == 1:
-                l.back = True
+                l.back = l.src.back = True
             elif l.b not in state:
                 visit(l.b)
         state[i] = 2
@@ -83,6 +98,8 @@ def _ranks(ids, links):
 
 def main_path(ids, links, last=()):
     """Liens du plus long chemin sans boucle (vers un bloc de `last` s'il y en a) : l'axe du schéma."""
+    links = flatten(links, ids)
+    ids = [i.id for i in ids]
     rank = _ranks(ids, links)
     best = {i: (0, None) for i in ids}
     for i in sorted(ids, key=lambda i: rank[i]):
@@ -92,7 +109,7 @@ def main_path(ids, links, last=()):
     i = max([i for i in ids if i in last] or ids, key=lambda i: best[i][0])
     out = []
     while best[i][1]:
-        out.append(best[i][1])
+        out.append(best[i][1].src)
         i = best[i][1].a
     return out
 
@@ -122,13 +139,16 @@ class Placer:
         self.twins = [(i, j) for i, j in itertools.combinations(self.ids, 2) if near[i] == near[j]
                       and self.items[i].group == self.items[j].group and self.items[i].kind == self.items[j].kind]
         self.alone = [i for i in self.ids if not near[i] and not self.items[i].group]
-        idle = [i for i in self.ids if not near[i] and self.items[i].group]
-        self.idle = [(i, j) for i, j in zip(idle, idle[1:]) if self.items[i].group == self.items[j].group]
-        after = {i: [l.back for l in self.links if l.a == i] for i in self.ids}
+        self.idle = [(i, j) for i, j in zip(self.ids, self.ids[1:]) if self.items[i].group == self.items[j].group != ()
+                     and not (near[i] and near[j])]
+        flat = flatten(self.links, items)
+        after = {i: [l.src.back for l in flat if l.a == i] for i in self.ids}
+        fed = {l.b for l in flat}
+        self.entry = [i for i in self.ids if self.items[i].kind in ("client", "appareil") and after[i] and i not in fed]
         self.homeward = {id(l) for l in self.links if after.get(l.b) and all(after[l.b])}   # vers le départ d'une boucle
-        users = {i: {l.a for l in self.links if l.b == i} for i in self.ids if not after[i]}
+        users = {i: {l.a for l in flat if l.b == i} for i in self.ids if not after[i]}
         self.shared = {id(l) for l in self.links if len(users.get(l.b, ())) > 1}   # données utilisées par plusieurs blocs
-        rank, used, self.pos = _ranks(self.ids, self.links), {}, {}
+        rank, used, self.pos = _ranks(self.ids, flat), {}, {}
         first = {}
         for i in self.ids:       # blocs d'un même cadre voisins dès le départ
             first.setdefault(self.items[i].group[:1], len(first))
@@ -161,7 +181,7 @@ class Placer:
         if l.back:
             return (cost * 0.5 + (1 if du < 0 or not du and adv == 1 else 3)) * l.weight
         if dv and id(l) in self.axis:                    # le flux principal reste sur une ligne
-            cost += 6
+            cost += 6 * min(adv, 1)
         if du < 0:
             cost += 0.5 if id(l) in self.homeward or id(l) in self.shared else 5
         elif du == 0:
@@ -195,7 +215,10 @@ class Placer:
         cost = sum(3 for i, j in self.twins if self.pos[i][0] != self.pos[j][0])   # jumeaux : même colonne
         for i in self.alone:                             # bloc sans lien ni cadre : en marge, à la fin
             cost += sum(0.4 * (max(p[k] for p in self.pos.values()) - self.pos[i][k]) for k in (0, 1))
-        for i, j in self.idle:                           # blocs sans lien d'un même cadre : côte à côte
+        if self.entry:                                   # clients et appareils : à l'entrée du schéma
+            first = min(p[0] for p in self.pos.values())
+            cost += sum(0.6 * (self.pos[i][0] - first) for i in self.entry)
+        for i, j in self.idle:                           # bloc sans lien dans un cadre : à côté de son voisin d'écriture
             cost += 0.8 * (abs(self.pos[i][0] - self.pos[j][0]) + abs(self.pos[i][1] - self.pos[j][1]) - 1)
         for i, (u, v) in self.pos.items():
             cost += 0.02 * (u + v)
@@ -722,12 +745,13 @@ def _hit(s, t):
 
 def solve(items, links, flow="down", ratio=None, keep=7, axis=False):
     """Meilleures dispositions, la mieux notée d'abord. ratio : largeur / hauteur visée (None = libre)."""
-    find_back([i.id for i in items], [l for l in links if l.weight == 1], [i.id for i in items if i.kind in ("debut", "initial", "·start")])
+    find_back([i.id for i in items], flatten([l for l in links if l.weight == 1], items),
+              [i.id for i in items if i.kind in ("debut", "initial", "·start")])
     n = len(items)
     steps = 400 + 150 * n
     found = {}
     max_v = 4 if flow == "down" else 5
-    main = main_path([i.id for i in items], links, [i.id for i in items if i.kind in ("fin", "·end")]) if axis else ()
+    main = main_path(items, links, [i.id for i in items if i.kind in ("fin", "·end")]) if axis else ()
     for seed in range(7):
         p = Placer(items, links, seed, 1.5 if flow == "down" else 0.7, max_v, main)
         cost, pos = p.run(steps)
@@ -746,9 +770,10 @@ def solve(items, links, flow="down", ratio=None, keep=7, axis=False):
         plan = Plan(cells, by_id, links, groups, flow)
         r = plan.w / max(plan.h, 1)
         want = ratio or (0.95 if flow == "down" else 1.7)
-        bent = sum(cells[l.a][0 if flow == "down" else 1] != cells[l.b][0 if flow == "down" else 1] for l in main)
+        bent = sum(cells[l.a][0 if flow == "down" else 1] != cells[l.b][0 if flow == "down" else 1] for l in main
+                   if l.a in cells and l.b in cells)
         plan.score = plan.cost + cost * 0.6 + 3 * bent + 6 * plan._crossings(plan.points) + \
-            3 * abs(math.log(r / want)) + 20 * (len(links) - len(plan.points)) + 20 * plan.void()
+            3 * abs(math.log(r / want)) + 5 * max(math.log(r / 2.6), 0) + 20 * (len(links) - len(plan.points)) + 20 * plan.void()
         plans.append(plan)
     plans.sort(key=lambda p: p.score)
     return plans

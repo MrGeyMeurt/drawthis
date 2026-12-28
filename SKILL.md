@@ -41,7 +41,8 @@ défaut, le dire.
 
 Première ligne : `<type> <Titre> {options}`. Une ligne par bloc : `rôle id = Titre | sous-titre {attributs}`.
 Une ligne par lien : `a > b : libellé` ; `a, b > c` et `a > b > c` sont permis (le libellé va au dernier
-lien). Un lien se lit « a libellé b » : `worker > file : consomme`, pas l'inverse. `~>` = pointillés.
+lien). Un lien se lit « a libellé b » : `worker > file : consomme`, pas l'inverse. `~>` = pointillés,
+`a -- b` = trait sans flèche (câble).
 Boucles, points de début et de fin, légende : automatiques.
 
 | Type | Rôles | Pour montrer |
@@ -86,6 +87,7 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
   plus, sans phrase ni nom de type. Bloc : 1 à 3 mots, le détail (techno, rôle, rythme) en sous-titre.
 - Un bloc = ce qui tourne ou stocke à part. Une bibliothèque ou un modèle chargé dans un service va dans
   son sous-titre (`ia worker = Worker | Whisper small`).
+- Une fin négative (refus, abandon) : `fin x = Refusée {rouge}` et `légende rouge = refus`.
 - Une décision = un `choix` (« Stock suffisant ? »), jamais un post-it. Une routine réutilisée = un
   seul bloc, plusieurs flèches entrantes.
 - Libellés de lien seulement s'ils apportent quelque chose : oui / non, protocole, rythme, verbe court.

@@ -165,15 +165,15 @@ def parse(text):
             doc["nodes"].append({"id": nid, "role": role, "title": t, "sub": sub, "group": tuple(g for g in stack if g in doc["groups"]),
                                  "attrs": attrs})
             continue
-        if ">" not in line:
+        if ">" not in line and " -- " not in line:
             fail(n, f"ligne non comprise : « {line[:50]} »")
         path, _, label = line.partition(" : ")
-        parts = re.split(r"\s*(~>|>)\s*", path.strip())
+        parts = re.split(r"\s*(~>|>|\s--\s)\s*", path.strip())
         ends = [[x.strip() for x in p.split(",")] for p in parts[::2]]
         for i, op in enumerate(parts[1::2]):
             for a in ends[i]:
                 for b in ends[i + 1]:
-                    doc["links"].append({"a": a, "b": b, "dashed": op == "~>", "n": n, "attrs": attrs,
+                    doc["links"].append({"a": a, "b": b, "dashed": op == "~>", "line": "--" in op, "n": n, "attrs": attrs,
                                          "label": label.strip() or None if i == len(parts) // 2 - 1 else None})
                     doc["body"].append(("link", doc["links"][-1]))
     if stack:
@@ -266,9 +266,9 @@ def _graph(doc):
         for n in [n for n in nodes if n["role"] == "initial"][:1]:
             nodes.insert(0, {"id": "·début", "role": "·start", "group": (), "attrs": []})
             links.insert(0, {"a": "·début", "b": n["id"], "dashed": False, "label": None, "attrs": []})
-        for n in [n for n in nodes if n["role"] == "termine" and n["id"] not in outgoing][:1]:
-            nodes.append({"id": "·fin", "role": "·end", "group": (), "attrs": []})
-            links.append({"a": n["id"], "b": "·fin", "dashed": False, "label": None, "attrs": []})
+        for n in [n for n in nodes if n["role"] == "termine" and n["id"] not in outgoing]:
+            nodes.append({"id": "·fin " + n["id"], "role": "·end", "group": (), "attrs": []})
+            links.append({"a": n["id"], "b": "·fin " + n["id"], "dashed": False, "label": None, "attrs": []})
     items = []
     for n in nodes:
         n["badge"] = n.get("badge")
@@ -304,8 +304,13 @@ def _graph(doc):
             links.append({"a": nid, "b": target, "dashed": False, "label": None, "attrs": [], "leader": True})
     lks = []
     for l in links:
+        l["label"] = l["label"] and _wrap(l["label"], 20)
         lw = text_width(l["label"], SUBT) if l["label"] else 0
         lks.append(layout.Link(l["a"], l["b"], lw, weight=0.6 if l.get("leader") else 1.0))
+    if kind == "cycle" and "horizontal" not in opts:    # plus de cinq états à la suite : illisible en largeur
+        layout.find_back([i.id for i in items], layout.flatten(lks, items), ["·début"])
+        if len(layout.main_path(items, lks, [i.id for i in items if i.kind == "·end"])) > 6:
+            flow = "down"
     ratio = 0.7 if "a4" in opts else 16 / 9 if "diapo" in opts or "slide" in opts else None
     best = None
     for plan in layout.solve(items, lks, flow, ratio, axis=kind in ("workflow", "cycle")):
@@ -390,10 +395,11 @@ def _draw(doc, nodes, links, lks, plan, en):
             else:
                 raise SpecError(f"attribut de lien inconnu « {a} » ({', '.join(LINKS)}, pointillé, prévu)")
         styles.append((color, dashed, what))
-        spec = d.arrow(placed[l["a"]], placed[l["b"]], sides=("right", "left"), color=color, dashed=dashed, spread=False)
+        spec = d.arrow(placed[l["a"]], placed[l["b"]], sides=("right", "left"), color=color, dashed=dashed, spread=False,
+                       head=not l.get("line"))
         spec["path"] = pts
         if l["label"]:
-            text = l["label"].replace("\\n", "\n")
+            text = l["label"]
             w, h = text_width(text, SUBT), text_height(text, SUBT)
             choix = next((n for n in nodes if n["id"] == l["a"]), {}).get("role") == "choix"
             cost, x, y = _label_spot(pts, w, h, solid + heads, labels, segs, borders, k, choix)
@@ -401,7 +407,7 @@ def _draw(doc, nodes, links, lks, plan, en):
             labels.append((x, y, x + w, y + h))
             col = LINKS[color] if color != "noir" else SUB
             d.text(text, x, y, SUBT, col, align="left")
-    roles = [n["role"] for n in nodes if not n["role"].startswith("·")]
+    roles = ["erreur" if n["role"] == "fin" and n["color"] == "rouge" else n["role"] for n in nodes if not n["role"].startswith("·")]
     if any(n.get("planned") for n in nodes) and not any(s[2] in ("prévu", "planned") for s in styles):
         styles.append(("gris", True, "planned" if en else "prévu"))
     _legend(d, doc, roles, styles)

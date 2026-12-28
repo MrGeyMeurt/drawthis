@@ -166,6 +166,37 @@ e > f : confirmer
 e > c : rouvrir""")
         self.assertEqual(1, len({round(at[t][1]) for t in ("Nouveau", "Assigné", "En cours", "Résolu", "Fermé")}), at)
 
+    def test_lien_depuis_un_cadre_suit_le_flux(self):
+        at = self.middle("""workflow Note de frais
+début a = Dépôt
+choix m = Plus de 500 € ?
+cadre v = Validation {
+étape d = Directeur
+étape r = Responsable
+}
+choix ok = Acceptée ?
+fin refus = Refusée
+fin fini = Virement
+a > m
+m > d : oui
+m > r : non
+v > ok
+ok > refus : non
+ok > fini : oui""")
+        ys = [at[t][1] for t in ("Dépôt", "Directeur", "Acceptée ?", "Virement")]
+        self.assertEqual(sorted(ys), ys, at)
+
+    def test_long_cycle_en_hauteur_et_un_point_par_etat_final(self):
+        states = ["initial a = Créé"] + [f"actif {i} = Étape {i}" for i in "bcdef"] + ["terminé g = Livré", "terminé h = Retourné"]
+        data = scene("\n".join(["cycle Colis", *states, "a > b > c > d > e > f > g", "f > h"]))
+        self.assertGreater(data["elements"][-1]["y"] - data["elements"][0]["y"], 500)
+        dots = [e for e in data["elements"] if e["type"] == "ellipse" and e["backgroundColor"] != "transparent"]
+        self.assertEqual(3, len(dots))                   # un départ, deux arrivées
+
+    def test_trait_sans_fleche(self):
+        arrows = [e for e in scene("infra R\npasserelle s = Switch\nappareil p = PC\ns -- p")["elements"] if e["type"] == "arrow"]
+        self.assertEqual([None], [e["endArrowhead"] for e in arrows])
+
     def test_nom_de_cadre_jamais_barre_par_une_fleche(self):
         data = scene("architecture T\ncadre serveur = Serveur {\nservice api = API | FastAPI\ndonnées base = Base\ndonnées file = File\n"
                      "service notif = Notifications | Celery\n}\ncadre externes = Services externes {\nexterne gcal = Google Calendar\n"
