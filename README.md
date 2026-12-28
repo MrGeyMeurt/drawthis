@@ -24,6 +24,15 @@ Dans Claude Code :
 /plugin install drawthis@drawthis
 ```
 
+Par défaut, Claude Code ne met pas à jour tout seul les plugins qui ne viennent pas d'Anthropic. Pour
+l'activer : `/plugin`, onglet **Marketplaces**, `drawthis`, puis **Enable auto-update**. Pour une mise à
+jour à la main :
+
+```
+/plugin marketplace update drawthis
+/reload-plugins
+```
+
 ## Utilisation
 
 Demande-le simplement à Claude : « dessine l'archi de ce projet », « quels schémas seraient utiles
