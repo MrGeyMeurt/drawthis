@@ -23,6 +23,7 @@ import itertools
 
 ARROW_GAP = 8                 # distance flèche / forme (kit GAP)
 PAIR = 11                     # aller-retour sur une pointe : écart de chaque trait à l'axe
+EDGE = 40                     # place laissée au-delà de la première et de la dernière flèche d'un bloc étiré
 PAD, HEAD = 26, 46            # marge d'un cadre, et marge du côté de son nom
 NEAR, APART = 26, 40          # écart entre deux blocs voisins sans lien, entre un cadre et ce qui l'entoure
 REACH = 60                    # longueur minimale d'une flèche entre deux blocs
@@ -55,6 +56,18 @@ class Link:
     def __init__(self, a, b, lw=0, lh=0, style=None, narrow=None, text=None):
         self.a, self.b, self.lw, self.lh, self.style, self.text, self.back = a, b, lw, lh, style, text, False
         self.narrow, self.upright = narrow, False
+
+
+def even_widths(items, near):
+    """Largeurs proches rendues égales : le moins de largeurs différentes, puis le moins de vide, sans jamais
+    élargir un bloc de plus de near."""
+    ws = sorted({i.w for i in items})
+    best = [(0, 0, {})]                              # largeurs différentes, vide ajouté, largeur → largeur retenue
+    for j, top in enumerate(ws, 1):
+        best.append(min(((n + 1, void + sum(top - w for w in ws[i:j]), {**to, **dict.fromkeys(ws[i:j], top)})
+                         for i, (n, void, to) in enumerate(best) if top - ws[i] <= near), key=lambda b: b[:2]))
+    for i in items:
+        i.w = best[-1][2][i.w]
 
 
 def find_back(ids, links, first=()):
@@ -422,15 +435,8 @@ class Plan:
         single = {i: a[2 * axis] for i, a in areas.items() if a[2 * axis] == a[2 * axis + 1]}
         for i, t in single.items():
             size[t] = max(size[t], natural[i])
-        if not axis:                                 # rectangles d'une colonne, et de colonnes proches : même largeur
-            self.wide_rect = [max([natural[i] for i, k in single.items() if k == t and self._fills(i)], default=0) for t in range(n)]
-            bars = {t for t in range(n) if all(self.router.stretch[i][1] for i, k in single.items() if k == t)}
-            for t in sorted(set(range(n)) - bars, key=lambda t: -self.wide_rect[t]):     # seul et étiré en hauteur : barre étroite
-                w = self.wide_rect[t]
-                self.wide_rect[t] = max([v for v in self.wide_rect if w and w < v <= w * 1.7], default=w)
-                size[t] = max(size[t], self.wide_rect[t])
         size = [s or 40 for s in size]
-        first, last, inner, lead = self._gaps(axis, n)
+        first, last, inner, lead = self._gaps(axis, n, size)
         large = []
         for g, (_, _, (c0, c1, r0, _)) in self.groups.items() if not axis else ():
             enters = c0 == c1 and any(not h and line == 2 * c0 + 1 and min(a, b) <= 2 * r0 <= max(a, b)
@@ -439,8 +445,7 @@ class Plan:
         for i, a in areas.items():
             if i not in single:
                 lo, hi = a[2 * axis:2 * axis + 2]
-                need = max(natural[i], *self.wide_rect[lo:hi + 1]) if not axis and self._fills(i) else natural[i]
-                large.append((lo, hi, need, self.router.stretch[i][axis]))
+                large.append((lo, hi, natural[i], self.router.stretch[i][axis]))
         for lo, hi, need, spread in large:           # nom de cadre ou bloc étendu plus large que ses cases
             if spread:
                 have = sum(size[lo:hi + 1]) + sum(inner[lo + 1:hi + 1])
@@ -462,9 +467,6 @@ class Plan:
             lines.append(x + size[t] / 2)
             x += size[t]
         self.lines[axis], self.span[axis] = lines + [x + last + 34], span
-
-    def _fills(self, i):
-        return not self.items[i].pointy and self.items[i].kind != "note"
 
     def _low(self, g):
         """Place prise par les badges sous la dernière rangée d'un cadre."""
@@ -489,7 +491,7 @@ class Plan:
                     lane[r] = max(lane[r], depth(g, end))
         return pads[0], pads[1], lanes
 
-    def _gaps(self, axis, n):
+    def _gaps(self, axis, n, size):
         """(marge avant, marge après, distance entre colonnes voisines, position du couloir dans cette distance).
         Serré sans lien, assez large pour une flèche ou son libellé ; chaque rangée compte séparément,
         sauf si un trait longe le couloir."""
@@ -542,6 +544,11 @@ class Plan:
             inner[t] = max(NEAR, *(a + f + b for a, f, b in zip(left, free[t], before[t])))
             if along[t]:                             # couloir dégagé sur toute sa longueur
                 inner[t] = max(inner[t], max(left) + along[t] + max(before[t]))
+        for t in range(1, n) if not axis else ():    # libellés de flèches verticales voisines, l'un face à l'autre
+            for a in self._upright(t - 1):
+                for b in self._upright(t):
+                    if a[0] < b[1] and b[0] < a[1]:
+                        inner[t] = max(inner[t], a[3] + b[2] + 24 - (size[t - 1] + size[t]) / 2)
         even = [t for t in range(1, n) if not dots[t] and not dots[t - 1]]
         for t in sorted(even, key=lambda t: -inner[t]):       # écarts proches : le même partout
             inner[t] = max(inner[u] for u in even if inner[t] <= inner[u] <= max(inner[t] * 1.5, 2 * NEAR))
@@ -560,6 +567,15 @@ class Plan:
                 lead[t] = left + (inner[t] - left - max(before[t])) / 2
         return max(before[0]), max(a + b for a, b in zip(after[-1], low[-1])), inner, lead
 
+    def _upright(self, t):
+        """Flèches verticales droites de la colonne t : (de, à, place du libellé à gauche, à droite)."""
+        runs = {}
+        for k, segs in self.segs.items():
+            (h, line, s, e), l = segs[0], self.links[k]
+            if len(segs) == 1 and not h and line == 2 * t + 1:
+                runs.setdefault((min(s, e), max(s, e)), []).append(l.lw + 15 if l.lw else 0)
+        return [(*at, PAIR + max(w), PAIR + max(w)) if len(w) > 1 else (*at, 0, w[0]) for at, w in runs.items()]
+
     def _boxes(self):
         """Taille et centre des blocs, rectangle des cadres."""
         self.size, self.center = {}, {}
@@ -569,17 +585,16 @@ class Plan:
                 lo, hi = a[2 * axis], a[2 * axis + 1]
                 start, end = self.span[axis][lo][0], self.span[axis][hi][1]
                 if lo < hi and self.router.stretch[i][axis]:
-                    if axis == 0 and self._fills(i):
-                        natural = max(natural, *self.wide_rect[lo:hi + 1])
-                    at = [self.lines[axis][segs[n][1]] for k, segs in self.segs.items() for n, e in ((0, self.links[k].a), (-1, self.links[k].b))
-                          if e == i and segs[n][0] == (axis == 1)] or [(start + end) / 2]            # de sa première à sa dernière flèche
-                    start, end = max(start, min(at) - natural / 2), min(end, max(at) + natural / 2)
+                    ends = self._reach(i, axis) or [((start + end) / 2, 0)]
+                    lo, hi = min(x - w for x, w in ends), max(x + w for x, w in ends)
+                    more = max(natural - (hi - lo), 0) / 2
+                    start, end = max(start, lo - more), min(end, hi + more)
                     start = min(start, end - natural)
                     end = max(end, start + natural)
                     dims.append(end - start)
                     mid.append((start + end) / 2)
                 else:
-                    dims.append(max(natural, *self.wide_rect[lo:hi + 1]) if axis == 0 and self._fills(i) else natural)
+                    dims.append(natural)
                     mid.append(self.lines[axis][lo + hi + 1])
             self.size[i], self.center[i] = tuple(dims), tuple(mid)
         self._even_rows()
@@ -601,8 +616,22 @@ class Plan:
             self.frame[g] = (min([x0] + [k[0] for k in kids]) - PAD, min([y0] + [k[1] for k in kids]) - HEAD,
                              max([x1] + [k[2] for k in kids]) + PAD, max([y1] + [k[3] for k in kids]) + PAD)
 
+    def _reach(self, i, axis):
+        """(position, place de part et d'autre) de chaque flèche d'un bloc étiré : le bord du voisin qui lui fait face,
+        pour que les deux tombent au même endroit."""
+        out = []
+        for k, segs in self.segs.items():
+            for n, e, o in ((0, self.links[k].a, self.links[k].b), (-1, self.links[k].b, self.links[k].a)):
+                if e == i and segs[n][0] == (axis == 1):
+                    line, half = segs[n][1], EDGE
+                    if o in self.items and self.areas[o][2 * axis] + self.areas[o][2 * axis + 1] + 1 == line and not self.items[o].pointy:
+                        half = (self.items[o].h if axis else self.items[o].w) / 2
+                    out.append((self.lines[axis][line], half))
+        return out
+
     def _even_rows(self):
-        """Cadre d'une seule rangée où aucun trait ne passe de haut en bas : mêmes écarts entre ses blocs."""
+        """Mêmes écarts entre les blocs d'une rangée : cadre d'une seule rangée où aucun trait ne passe de haut
+        en bas, puis bloc sans lien, seul dans sa colonne, entre deux voisins."""
         for g, (members, _, (c0, c1, r, last)) in self.groups.items():
             row = sorted(members, key=lambda i: self.areas[i][0])
             if len(row) < 3 or r != last or any(g in up for _, up, _ in self.groups.values()) or \
@@ -614,6 +643,14 @@ class Plan:
             for i in row:
                 self.center[i] = (x + self.size[i][0] / 2, self.center[i][1])
                 x += self.size[i][0] + free
+        linked = {e for l in self.links for e in (l.a, l.b)}
+        at = {(a[0], a[2]): i for i, a in self.areas.items() if a[0] == a[1] and a[2] == a[3]}
+        for (t, r), i in at.items():
+            a, b = at.get((t - 1, r)), at.get((t + 1, r))
+            if a and b and i not in linked and sum(abs(c[0] - self.center[i][0]) < 1 for c in self.center.values()) == 1 and \
+                    self.items[a].group == self.items[i].group == self.items[b].group:
+                x0, x1 = self.center[a][0] + self.size[a][0] / 2, self.center[b][0] - self.size[b][0] / 2
+                self.center[i] = ((x0 + x1) / 2, self.center[i][1])
 
     # ---------------------------------------------------------------- points des liens
     def _points(self, k):

@@ -159,14 +159,37 @@ class Placement(unittest.TestCase):
         self.boxes("cycle T\nactif a = En cours\nattente b = En attente\na > b : suspendre\nb > a : reprendre\nplan {\na b\n}")
         self.assertEqual([len(e["points"]) for e in self.arrows], [2, 2])
 
-    def test_blocs_voisins_alignes_et_de_meme_taille(self):
+    def test_blocs_voisins_alignes_au_plus_pres_de_leur_texte(self):
         at = self.boxes("architecture T\nclient a = A\nservice b = Un titre bien plus long | avec son détail\nservice c = C\nservice d = D\n"
                         "a > b\nc > d\nplan {\na b\nc d\n}")
         a, b, c, d = at["A"], at["Un titre bien plus long"], at["C"], at["D"]
-        self.assertEqual((a[0], a[2]), (c[0], c[2]))
-        self.assertEqual((b[0], b[2]), (d[0], d[2]))
+        self.assertEqual((a[0] + a[2], b[0] + b[2]), (c[0] + c[2], d[0] + d[2]))          # centrés l'un sous l'autre
+        self.assertEqual([x[2] - x[0] for x in (a, c, d)], [spec.MIN_W] * 3)              # pas élargis par leur voisin
         self.assertEqual({len(e["points"]) for e in self.arrows}, {2})
         self.assertEqual(1, len({round(x[3] - x[1]) for x in at.values()}))
+
+    def test_largeurs_proches_rendues_egales(self):
+        """Presque pareil se voit : une seule largeur, sauf pour un texte nettement plus long."""
+        items = [spec.layout.Item(str(w), w, 76) for w in (120, 150, 158, 176, 260)]
+        spec.layout.even_widths(items, 40)
+        self.assertEqual([i.w for i in items], [120, 176, 176, 176, 260])
+
+    def test_bloc_etire_cale_sur_ses_voisins(self):
+        at = self.boxes("architecture T\nservice h = Bus\nservice a = Encodage des fichiers\nservice b = B\na > h\nb > h\nplan {\nh h\na b\n}")
+        self.assertEqual((at["Bus"][0], at["Bus"][2]), (at["Encodage des fichiers"][0], at["B"][2]))
+
+    def test_ecarts_egaux_malgre_des_largeurs_differentes(self):
+        at = self.boxes("infra T\nservice a = Home Assistant complet\nservice b = B\nservice c = C\ndisque d = Disque des sauvegardes\n"
+                        "appareil e = E\nd > e\nplan {\na b c\n. . d\n. . e\n}")
+        a, b, c = at["Home Assistant complet"], at["B"], at["C"]
+        self.assertAlmostEqual(b[0] - a[2], c[0] - b[2], delta=1)
+
+    def test_libelles_face_a_face_separes(self):
+        """« envoie » à droite d'une flèche, « nouvelle photo » à gauche de la suivante : pas une seule phrase."""
+        self.boxes("architecture T\nservice s = API\nexterne m = Mail\nia v = Vision\ns > m : envoie\ns > v : nouvelle photo\n"
+                   "v ~> s : texte lu\nplan {\nm v\ns s\n}")
+        t = {e["text"]: e for e in self.data["elements"] if e["type"] == "text"}
+        self.assertGreater(t["nouvelle photo"]["x"] - t["envoie"]["x"] - t["envoie"]["width"], 15)
 
     def test_bloc_partage_etire_garde_les_fleches_droites(self):
         at = self.boxes("architecture T\nclient a = Capteurs\nclient b = Vannes\nservice hub = Broker\nservice c = Collecte\nservice d = Alertes\n"

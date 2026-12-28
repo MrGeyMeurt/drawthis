@@ -28,6 +28,8 @@ import unicodedata
 import layout
 from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, TITLE, Diagram, text_height, text_width
 
+MIN_W = 120                   # largeur minimale d'un bloc : proche du texte même quand il est court (kit : 160)
+
 GRAPHS = ("workflow", "architecture", "infra", "cycle")
 KINDS = GRAPHS + ("sequence", "structure", "matrice")
 ROLES = {  # rôle : (couleur, forme, nom dans la légende fr, en)
@@ -352,12 +354,14 @@ def _graph(doc):
         n["sub"] = n["sub"] and _wrap(n["sub"], 34)
         if n["role"] == "ia" and not n["title"].startswith("✦"):
             n["title"] = "✦ " + n["title"]
-        w, h = Diagram.size_for(n["title"], n["sub"], n["shape"])
+        w, h = Diagram.size_for(n["title"], n["sub"], n["shape"], MIN_W)
         items.append(layout.Item(n["id"], w, h, n["shape"], n["group"], n["role"], 36 if n["badge"] else 0))
     for shape in ("rect", "cylinder"):               # blocs semblables : même hauteur
         same = [i for i in items if i.shape == shape]
         for i in same:
             i.h = max(j.h for j in same if j.h <= i.h * 1.4)
+    for shapes, near in ((("rect", "cylinder"), 40), (("diamond",), 72), (("ellipse",), 56)):      # 40 px de texte
+        layout.even_widths([i for i in items if i.shape in shapes], near)
     for nid, target, text in doc["notes"]:           # post-it : bloc relié par une ligne de rappel
         text = "\n".join(_wrap(t, 26) for t in text.split("\n"))
         nodes.append({"id": nid, "role": "·note", "title": text, "attrs": []})
@@ -426,7 +430,7 @@ def _draw(doc, nodes, links, lks, plan):
         elif n["role"] == "·note":
             b = d.note(n["title"], cx - w / 2, cy - h / 2, w=w)
         else:
-            b = d.block(n["title"], n["sub"], n["color"], cx, cy, shape=n["shape"], dashed=n["dashed"], w=w, h=h)
+            b = d.block(n["title"], n["sub"], n["color"], cx, cy, shape=n["shape"], dashed=n["dashed"], w=w, h=h, min_w=0)
             if n["badge"]:
                 d.badge(b, *n["badge"], gap=10)
         placed[n["id"]] = b

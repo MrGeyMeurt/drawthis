@@ -182,10 +182,10 @@ class Diagram:
             self.text(sub, cx, top + th + 3, SUBT, SUB, group=g)
 
     @staticmethod
-    def size_for(title, sub=None, shape="rect"):
+    def size_for(title, sub=None, shape="rect", min_w=MIN_W):
         """Taille (w, h) qu'aurait un bloc pour ce texte."""
         tw = max(text_width(title, TITLE), text_width(sub, SUBT) if sub else 0)
-        w = max(MIN_W, tw + 2 * PAD_X)
+        w = max(min_w, tw + 2 * PAD_X)
         h = 2 * PAD_Y + text_height(title, TITLE) + (3 + text_height(sub, SUBT) if sub else 0)
         h = max(56, h)
         if shape == "diamond":
@@ -197,10 +197,10 @@ class Diagram:
         return round(w), round(h)
 
     # ---------------------------------------------------------------- blocs
-    def block(self, title, sub, color, cx, cy, shape="rect", dashed=False, w=None, h=None) -> Node:
+    def block(self, title, sub, color, cx, cy, shape="rect", dashed=False, w=None, h=None, min_w=MIN_W) -> Node:
         """Bloc centré sur (cx, cy). shape : rect | ellipse | diamond | cylinder. `title` peut contenir \\n.
         Préfixer le titre par « ✦ » pour une étape réalisée par un modèle IA."""
-        aw, ah = self.size_for(title, sub, shape)
+        aw, ah = self.size_for(title, sub, shape, min_w)
         w, h = max(w or 0, aw), max(h or 0, ah)
         x, y = cx - w / 2, cy - h / 2
         bg, st = COLORS[color]
