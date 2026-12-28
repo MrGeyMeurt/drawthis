@@ -209,7 +209,7 @@ def _diagram(doc):
                    date=False if "sans date" in o else date)
 
 
-def _legend(d, doc, roles, links):
+def _legend(d, doc, roles, links, colors=()):
     """Légende déduite des rôles et des traits utilisés, dès 4 couleurs ou un trait à expliquer."""
     en = d.lang == "en"
     names, custom = {}, {key(k): v for k, v in doc["legend"].items()}
@@ -219,6 +219,7 @@ def _legend(d, doc, roles, links):
         names.setdefault(color, [])
         if label not in names[color]:
             names[color].append(label)
+    names.update({c: [custom[c]] for c in colors if c in custom and c not in names})      # bloc recoloré, nommé en légende
     items = [(c, custom.get(c) or ", ".join(names[c])) for c in ORDER if c in names]
     if "ia" in roles:
         items = [(c, n + (" (✦ = AI model)" if en else " (✦ = modèle IA)") if c == _color(doc["kind"], "ia") and c not in custom else n) for c, n in items]
@@ -410,7 +411,7 @@ def _draw(doc, nodes, links, lks, plan, en):
     roles = ["erreur" if n["role"] == "fin" and n["color"] == "rouge" else n["role"] for n in nodes if not n["role"].startswith("·")]
     if any(n.get("planned") for n in nodes) and not any(s[2] in ("prévu", "planned") for s in styles):
         styles.append(("gris", True, "planned" if en else "prévu"))
-    _legend(d, doc, roles, styles)
+    _legend(d, doc, roles, styles, [n["color"] for n in nodes if not n["role"].startswith("·")])
     return d, trouble
 
 
@@ -437,20 +438,20 @@ def _label_spot(pts, w, h, solid, labels, segs, borders, k, near):
                 lo += tip
             mid, n = (lo + hi - w) / 2, max(0, int((hi - lo - w - 8) / 16))
             spots = [(base + 8 * (hi - lo < w) + 0.12 * abs(j) + side, mid + 8 * j, y) for j in range(-n, n + 1)
-                     for side, y in ((0, ay - h - 5), (1.5, ay + 5))]
+                     for side, y in ((0, ay - h - 6), (1.5, ay + 8))]
             cuts = [lo, *sorted(c[0] for c, e in borders if c[0] == e[0] and lo < c[0] < hi and c[1] < ay < e[1]), hi]
             spots += [(base + side - 0.1, (a + b - w) / 2, y) for a, b in zip(cuts, cuts[1:]) if b - a > w + 12
-                      for side, y in ((0, ay - h - 5), (1.5, ay + 5))]     # centré entre deux bords de cadre
+                      for side, y in ((0, ay - h - 6), (1.5, ay + 8))]     # centré entre deux bords de cadre
         else:
             lo, hi = min(ay, by), max(ay, by)
             if i == len(parts) - 1 and hi - lo > 50:      # au-dessus de la pointe
                 lo, hi = (lo, hi - 18) if by > ay else (lo + 18, hi)
             mid, n = (lo + hi - h) / 2, max(0, int((hi - lo - h - 4) / 16))
             spots = [(base + 0.12 * abs(j) + side, x, mid + 8 * j) for j in range(-n, n + 1)
-                     for side, x in ((0, ax + 10), (0.7, ax - w - 10))]
+                     for side, x in ((0, ax + 15), (0.7, ax - w - 15))]
             cuts = [lo, *sorted(c[1] for c, e in borders if c[1] == e[1] and lo < c[1] < hi and c[0] < ax < e[0]), hi]
             spots += [(base + side - 0.1, x, (a + b - h) / 2) for a, b in zip(cuts, cuts[1:]) if b - a > h + 12
-                      for side, x in ((0, ax + 10), (0.7, ax - w - 10))]
+                      for side, x in ((0, ax + 15), (0.7, ax - w - 15))]
         for cost, x, y in spots:
             box = (x, y, x + w, y + h)
             for s in solid:

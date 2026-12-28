@@ -89,6 +89,11 @@ class Charte(unittest.TestCase):
         self.assertEqual((f["A"], f["SSD"], f["non chiffré"]), ("#d0bfff", "#a5d8ff", "#ffc9c9"))
         self.assertEqual(texts(data).count("VPN"), 2)                   # sur le lien et en légende
 
+    def test_bloc_recolore_nomme_en_legende(self):
+        t = texts(scene("cycle Article\ninitial a = Brouillon\nterminé b = Publié\nterminé c = Abandonné {rouge}\n"
+                        "légende rouge = abandon\na > b\na > c"))
+        self.assertIn("abandon", t)
+
     def test_options(self):
         t = texts(scene("workflow Order {en, sans date}\ndébut a = A\nfin b = B\na > b\nb > a"))
         self.assertIn("loop", t)
