@@ -179,6 +179,12 @@ class Placement(unittest.TestCase):
                    "plan {\nq a\nb .\nr z\n}")
         self.assertEqual(4, sum(e["endArrowhead"] == "arrow" for e in self.arrows))      # une seule pointe sur « Livré ? »
 
+    def test_chaque_decision_garde_son_libelle(self):
+        """Trois décisions vers la même fin : un tronc, mais « non » écrit à la sortie de chacune."""
+        self.boxes("workflow T\nchoix a = Un ?\nchoix b = Deux ?\nchoix c = Trois ?\nfin x = Refus {rouge}\nfin y = Accord\n"
+                   "a > b > c > y : oui\na, b, c > x : non\nplan {\na .\nb x\nc .\ny .\n}")
+        self.assertEqual(3, texts(self.data).count("non"))
+
     def test_ecarts_reguliers_dans_une_grille_sans_lien(self):
         at = self.boxes("infra T\ncadre p = Perso {\n" + "\n".join(f"service {i} = Machine {i}" for i in "abcdef") + "\n}\nplan {\na b c\nd e f\n}")
         row = [at[f"Machine {i}"] for i in "abc"]

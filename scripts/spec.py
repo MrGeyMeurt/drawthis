@@ -424,7 +424,7 @@ def _draw(doc, nodes, links, lks, plan):
                 d.badge(b, *n["badge"], gap=10)
         placed[n["id"]] = b
         solid.append((b.left, b.top, b.right, getattr(b, "badge_bottom", b.bottom)))
-    labels, styles, said = [], [], set()
+    labels, styles = [], []
     for k, pts, cut_a, cut_b in lines:
         l = links[k]
         if l.get("leader"):
@@ -437,9 +437,7 @@ def _draw(doc, nodes, links, lks, plan):
         spec = d.arrow(pts[0] if cut_a else placed[l["a"]], pts[-1] if cut_b else placed[l["b"]], sides=("right", "left"),
                        color=color, dashed=dashed, spread=False, head=not l.get("line") and not cut_b)
         spec["path"] = pts
-        shared = (plan.router.trunk.get(k), l["label"])
-        if l["label"] and not ((cut_a or cut_b) and shared in said):       # une fois par tronc commun
-            said.add(shared)
+        if l["label"] and not cut_a:                 # départ commun : libellé déjà écrit sur le tronc
             text = l["narrow"] if lks[k].upright else l["label"]
             w, h = text_width(text, SUBT), text_height(text, SUBT)
             near = plan.items.get(l["a"]) is not None and plan.items[l["a"]].shape == "diamond"
