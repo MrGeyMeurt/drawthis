@@ -26,7 +26,7 @@ import re
 import unicodedata
 
 import layout
-from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, TITLE, Diagram, Node, text_height, text_width
+from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, TITLE, Diagram, text_height, text_width
 
 GRAPHS = ("workflow", "architecture", "infra", "cycle")
 KINDS = GRAPHS + ("sequence", "structure", "matrice")

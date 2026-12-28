@@ -180,12 +180,13 @@ class Placement(unittest.TestCase):
         self.assertEqual(4, sum(e["endArrowhead"] == "arrow" for e in self.arrows))      # une seule pointe sur « Livré ? »
 
     def test_aller_retour_avec_une_decision(self):
-        """Décision et étape reliées dans les deux sens : deux traits distincts, qui touchent le losange."""
-        self.boxes("workflow T\nchoix c = Rendu ?\nétape r = Relance\nfin f = Fini\nc > f : oui\nc > r : non\nr > c : revérifier\n"
+        """Décision et étape reliées dans les deux sens : deux traits distincts, à la même distance du losange qu'un trait seul."""
+        b = self.boxes("workflow T\nchoix c = Rendu ?\nétape r = Relance\nfin f = Fini\nc > f : oui\nc > r : non\nr > c : revérifier\n"
                    "plan {\nc r\nf .\n}")
         flat = [e["y"] for e in self.arrows if e["height"] < 1]
         self.assertEqual(len(flat), 2)
         self.assertGreater(abs(flat[0] - flat[1]), 15)
+        self.assertGreater(min(e["x"] + min(p[0] for p in e["points"]) for e in self.arrows if e["height"] < 1), b["Rendu ?"][2] + 5)
 
     def test_point_de_fin_pres_de_son_etat(self):
         """Le double cercle reste à côté de son bloc, même dans une colonne large."""

@@ -22,6 +22,7 @@ import heapq
 import itertools
 
 ARROW_GAP = 8                 # distance flèche / forme (kit GAP)
+PAIR = 11                     # aller-retour sur une pointe : écart de chaque trait à l'axe
 PAD, HEAD = 26, 46            # marge d'un cadre, et marge du côté de son nom
 NEAR, APART = 26, 40          # écart entre deux blocs voisins sans lien, entre un cadre et ce qui l'entoure
 REACH = 60                    # longueur minimale d'une flèche entre deux blocs
@@ -102,7 +103,7 @@ def read_plan(rows, ids):
         if len(at) != (c1 - c0 + 1) * (r1 - r0 + 1):
             raise PlanError(f"plan : les cases de « {name} » ne forment pas un rectangle")
         areas[name] = (c0, c1, r0, r1)
-    for k, axis in ((0, 0), (2, 1)):              # colonnes et lignes vides : retirées
+    for k in (0, 2):                              # colonnes et lignes vides : retirées
         used = sorted({t for a in areas.values() for t in range(a[k], a[k + 1] + 1)})
         at = {t: n for n, t in enumerate(used)}
         areas = {i: (*a[:k], at[a[k]], at[a[k + 1]], *a[k + 2:]) for i, a in areas.items()}
@@ -627,10 +628,10 @@ class Plan:
         """Point d'accroche sur le bord de e, côté droite/bas si plus."""
         axis = 0 if horiz else 1
         if e in self.items:
-            half, off = self.size[e][axis] / 2, abs(coord - self.center[e][1 - axis]) / (self.size[e][1 - axis] / 2)
-            if off < 1 and self.items[e].pointy:     # à côté de la pointe : sur le contour
+            half = self.size[e][axis] / 2
+            off = max(abs(coord - self.center[e][1 - axis]) - PAIR, 0) / (self.size[e][1 - axis] / 2)
+            if off < 1 and self.items[e].pointy:     # à côté de la pointe, large d'un aller-retour : sur le contour
                 half *= 1 - off if self.items[e].shape == "diamond" else (1 - off * off) ** 0.5
-                half += ARROW_GAP if off > 0.01 else 0           # bord en biais : même jour visible qu'à la pointe
             half += ARROW_GAP
             if not horiz and plus:                   # départ sous un badge
                 half += self.items[e].below
@@ -655,7 +656,7 @@ class Plan:
             free = [u for u in units if not fixed(u)]
             ends = [{(self.links[k].a, self.links[k].b) for k, _ in u} for u in units]
             if not free and len(units) == 2 and {(b, a) for a, b in ends[0]} == ends[1]:      # aller-retour
-                free, slots = units, [-11, 11]
+                free, slots = units, [-PAIR, PAIR]
             elif len(free) < len(units):
                 slots = [s * STEP for s in (-1, 1, -2, 2, -3, 3)][:max(len(free), 2)]
             else:
