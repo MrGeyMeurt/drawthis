@@ -21,7 +21,12 @@ fin fini = Terminé
 alarme > pause
 pause > fini : oui
 pause > recup : non
-recup > alarme : suivante"""
+recup > alarme : suivante
+plan {
+alarme .
+pause  fini
+recup  .
+}"""
 
 
 def scene(text):
@@ -54,7 +59,7 @@ class Lecture(unittest.TestCase):
         self.refuse("workflow X\ntruc a = A", "rôle inconnu « truc »")
         self.refuse("workflow X\nétape a = A\nétape a = B", "déjà pris")
         self.refuse("infra X\ncadre z = Zone {\nservice a = A", "cadre non fermé")
-        self.refuse("workflow X\nétape a = A {violette}", "attribut inconnu")
+        self.refuse("workflow X\nétape a = A {violette}\nplan {\na\n}", "attribut inconnu")
 
     def test_accents_et_alias(self):
         a = scene("séquence S\nacteur u = U\ncomposant b = B\nu > b : x")
@@ -84,154 +89,191 @@ class Charte(unittest.TestCase):
 
     def test_infra_service_violet_et_reseaux(self):
         data = scene("infra H\nappareil pc = PC\ncadre srv = Serveur {\nservice a = A\ndisque d = SSD {rouge non chiffré}\n}\n"
-                     "pc ~> srv : VPN {bleu}")
+                     "pc ~> srv : VPN {bleu}\nplan {\npc a d\n}")
         f = fills(data)
         self.assertEqual((f["A"], f["SSD"], f["non chiffré"]), ("#d0bfff", "#a5d8ff", "#ffc9c9"))
         self.assertEqual(texts(data).count("VPN"), 2)                   # sur le lien et en légende
 
     def test_bloc_recolore_nomme_en_legende(self):
         t = texts(scene("cycle Article\ninitial a = Brouillon\nterminé b = Publié\nterminé c = Abandonné {rouge}\n"
-                        "légende rouge = abandon\na > b\na > c"))
+                        "légende rouge = abandon\na > b\na > c\nplan {\na b\nc .\n}"))
         self.assertIn("abandon", t)
 
     def test_options(self):
-        t = texts(scene("workflow Order {en, sans date}\ndébut a = A\nfin b = B\na > b\nb > a"))
+        t = texts(scene("workflow Order {en, sans date}\ndébut a = A\nfin b = B\na > b\nb > a\nplan {\na\nb\n}"))
         self.assertIn("loop", t)
         self.assertFalse(any(s.startswith("Updated") for s in t))
-        self.assertNotIn("T", texts(scene("workflow T {sans titre}\nétape a = A")))
-        self.assertEqual(scene("cycle T {classique}\nactif a = A")["x-diagram"]["style"], "classique")
+        self.assertNotIn("T", texts(scene("workflow T {sans titre}\nétape a = A\nplan {\na\n}")))
+        self.assertEqual(scene("cycle T {classique}\nactif a = A\nplan {\na\n}")["x-diagram"]["style"], "classique")
 
-    def test_cycle_points_de_debut_et_de_fin(self):
-        data = scene("cycle T\ninitial a = A\nactif b = B\nterminé c = C\na > b > c\nb > a")
-        dots = [e for e in data["elements"] if e["type"] == "ellipse"]
-        self.assertEqual(len(dots), 3)                                  # point plein + double cercle
+
+class Plan(unittest.TestCase):
+    """Le plan écrit dans la description, et ce qui est refusé."""
+
+    def refuse(self, text, words):
+        with self.assertRaises(spec.SpecError) as e:
+            spec.build(text)
+        for w in words:
+            self.assertIn(w, str(e.exception))
+
+    def test_plan_absent_ou_incomplet(self):
+        head = "architecture T\nservice a = A\nservice b = B\na > b"
+        self.refuse(head, ["plan manquant"])
+        self.refuse(head + "\nplan {\na .\n}", ["il manque b"])
+        self.refuse(head + "\nplan {\na b c\n}", ["c", "non déclaré"])
+        self.refuse(head + "\nplan {\na a\nb a\n}", ["« a »", "rectangle"])
+
+    def test_intrus_dans_un_cadre_refuse(self):
+        self.refuse("infra T\ncadre pc = Portable {\ndisque a = A\nservice b = B\n}\nappareil papier = Copie papier\n"
+                    "plan {\na papier\nb .\n. b\n}", ["rectangle"])
+        self.refuse("infra T\ncadre pc = Portable {\ndisque a = A\nservice b = B\n}\nappareil papier = Copie papier\n"
+                    "plan {\na papier\n. b\n}", ["papier", "Portable"])
+
+    def test_cadres_qui_se_chevauchent_refuses(self):
+        self.refuse("infra T\ncadre p = P {\nservice a = A\nservice b = B\n}\ncadre q = Q {\nservice c = C\nservice d = D\n}\n"
+                    "plan {\na . c\n. d .\n. . b\n}", ["c, d", "P"])
+        self.refuse("infra T\ncadre p = P {\nservice a = A\nservice b = B\n}\ncadre q = Q {\nservice c = C\nservice d = D\n}\n"
+                    "plan {\n. c .\na . b\n. d .\n}", ["P", "Q", "chevauchent"])
+
+    def test_lien_vers_son_propre_cadre_refuse(self):
+        self.refuse("infra T\ncadre p = P {\nservice a = A\nservice b = B\n}\na > p\nplan {\na b\n}", ["cadre", "contient"])
 
 
 class Placement(unittest.TestCase):
     def test_identique_d_une_fois_sur_l_autre(self):
         self.assertEqual(scene(WORKFLOW), scene(WORKFLOW))
 
-    def test_aller_retour_en_traits_paralleles(self):
-        data = scene("cycle T\nactif a = En cours\nattente b = En attente\na > b : suspendre\nb > a : reprendre")
-        arrows = [e for e in data["elements"] if e["type"] == "arrow"]
-        self.assertEqual([len(e["points"]) for e in arrows], [2, 2])
-        self.assertEqual(render.validate(data), ([], []))
-
-    def test_aucun_intrus_dans_un_cadre(self):
-        data = scene("architecture T\nclient w = Web\ncadre Serveur {\nservice a = API\ndonnées d = Base\n}\nexterne x = Externe\n"
-                     "w > a > d\na > x")
-        frame = next(e for e in data["elements"] if e["type"] == "rectangle" and e["strokeStyle"] == "dashed")
-        inside = [t["text"] for t in data["elements"] if t["type"] == "text"
-                  and frame["x"] < t["x"] < frame["x"] + frame["width"] and frame["y"] < t["y"] < frame["y"] + frame["height"]]
-        self.assertEqual(set(inside), {"API", "Base", "Serveur"})
-
-    def middle(self, text):
-        """{premier texte du bloc: centre}."""
+    def boxes(self, text):
+        """{titre du bloc: (gauche, haut, droite, bas)}, la scène étant sans avertissement."""
         out, data = {}, scene(text)
+        self.assertEqual(render.validate(data), ([], []))
         for e in data["elements"]:
             if e["type"] in render.SHAPES and e["groupIds"]:
                 t = next((x["text"] for x in data["elements"] if x["type"] == "text" and x["groupIds"] == e["groupIds"]), None)
-                out.setdefault(t, (e["x"] + e["width"] / 2, e["y"] + e["height"] / 2))
+                out.setdefault(t, (e["x"], e["y"], e["x"] + e["width"], e["y"] + e["height"]))
+        self.arrows = [e for e in data["elements"] if e["type"] == "arrow"]
+        self.data = data
         return out
 
-    def test_donnees_partagees_entre_les_deux_services(self):
-        at = self.middle("""architecture Transcriptions
-client c = Client
-service api = API
-données s3 = Audio
-données pg = Jobs
-données file = File
-service w = Worker
-externe mail = Postmark
-c > api : envoie un fichier
-api > s3 : dépose l'audio
-api > pg : crée le job
-api > file : ajoute le job
-w > file : retire le job
-w > s3 : lit l'audio
-w > pg : écrit le texte
-w > mail : envoie le texte""")
-        middle = [at[t][0] for t in ("Audio", "Jobs", "File")]
-        self.assertTrue(at["API"][0] < min(middle) and max(middle) < at["Worker"][0], at)
+    def test_aller_retour_en_traits_paralleles(self):
+        self.boxes("cycle T\nactif a = En cours\nattente b = En attente\na > b : suspendre\nb > a : reprendre\nplan {\na b\n}")
+        self.assertEqual([len(e["points"]) for e in self.arrows], [2, 2])
 
-    def test_flux_principal_d_un_cycle_sur_une_ligne(self):
-        at = self.middle("""cycle Ticket
-initial a = Nouveau
-actif b = Assigné
-actif c = En cours
-attente d = En attente
-actif e = Résolu
-terminé f = Fermé
-a > b : assigner
-b > c : commencer
-c > d : demander une précision
-d > c : réponse reçue
-c > e : résoudre
-e > f : confirmer
-e > c : rouvrir""")
-        self.assertEqual(1, len({round(at[t][1]) for t in ("Nouveau", "Assigné", "En cours", "Résolu", "Fermé")}), at)
+    def test_blocs_voisins_alignes_et_de_meme_taille(self):
+        at = self.boxes("architecture T\nclient a = A\nservice b = Un titre bien plus long | avec son détail\nservice c = C\nservice d = D\n"
+                        "a > b\nc > d\nplan {\na b\nc d\n}")
+        a, b, c, d = at["A"], at["Un titre bien plus long"], at["C"], at["D"]
+        self.assertEqual((a[0], a[2]), (c[0], c[2]))
+        self.assertEqual((b[0], b[2]), (d[0], d[2]))
+        self.assertEqual({len(e["points"]) for e in self.arrows}, {2})
+        self.assertEqual(1, len({round(x[3] - x[1]) for x in at.values()}))
 
-    def test_lien_depuis_un_cadre_suit_le_flux(self):
-        at = self.middle("""workflow Note de frais
-début a = Dépôt
-choix m = Plus de 500 € ?
-cadre v = Validation {
-étape d = Directeur
-étape r = Responsable
+    def test_bloc_partage_etire_garde_les_fleches_droites(self):
+        at = self.boxes("architecture T\nclient a = Capteurs\nclient b = Vannes\nservice hub = Broker\nservice c = Collecte\nservice d = Alertes\n"
+                        "a > hub\nhub > b\nhub > c\nd > hub\nplan {\na hub c\nb hub d\n}")
+        self.assertEqual({len(e["points"]) for e in self.arrows}, {2})
+        self.assertEqual((at["Broker"][1], at["Broker"][3]), (at["Capteurs"][1], at["Vannes"][3]))
+
+    def test_branches_reunies_sur_un_seul_tronc(self):
+        self.boxes("workflow T\nchoix q = Express ?\nétape a = Rapide\nétape b = Normal\nchoix r = Livré ?\nfin z = Relance\nq > a : oui\nq > b : non\na, b > r\nr > z : non\n"
+                   "plan {\nq a\nb .\nr z\n}")
+        self.assertEqual(4, sum(e["endArrowhead"] == "arrow" for e in self.arrows))      # une seule pointe sur « Livré ? »
+
+    def test_ecarts_reguliers_dans_une_grille_sans_lien(self):
+        at = self.boxes("infra T\ncadre p = Perso {\n" + "\n".join(f"service {i} = Machine {i}" for i in "abcdef") + "\n}\nplan {\na b c\nd e f\n}")
+        row = [at[f"Machine {i}"] for i in "abc"]
+        self.assertAlmostEqual(row[1][0] - row[0][2], row[2][0] - row[1][2])
+        self.assertLess(row[1][0] - row[0][2], 40)
+
+    def test_cadres_noms_libelles_et_badges(self):
+        """Schéma d'infra chargé : cadres voisins, blocs sans lien, badges avec virgule, légende d'un trait plein."""
+        at = self.boxes("""infra Sauvegardes
+légende >noir = câble
+cadre pc = Portable {
+disque plan = Plan critique | 7 dossiers {vert quotidien}
+service outil = Outil | chiffre
+disque films = Films {rouge un seul disque, aucune copie}
+disque jeux = Jeux {jaune prévu}
+service mdp = Mots de passe
 }
-choix ok = Acceptée ?
-fin refus = Refusée
-fin fini = Virement
-a > m
-m > d : oui
-m > r : non
-v > ok
-ok > refus : non
-ok > fini : oui""")
-        ys = [at[t][1] for t in ("Dépôt", "Directeur", "Acceptée ?", "Virement")]
-        self.assertEqual(sorted(ys), ys, at)
+cadre loin = Hébergeur {
+stockage box = Boîte distante | dépôt chiffré
+stockage snap = Instantanés {vert anti-effacement}
+}
+externe sonde = Sonde | quotidienne
+appareil moi = Moi | e-mail
+appareil papier = Copie papier | hors du PC
+manque hors = Copie hors ligne | manquante
+cadre ext = Disques externes {
+stockage m = Photos
+stockage t = Voyages
+stockage x = Archives
+}
+cadre nas = NAS {
+service ha = Domotique | sauvegarde chiffrée
+}
+plan > outil
+outil ~> box : clé dédiée {orange}
+box ~> snap : 05:00 UTC {orange}
+outil ~> sonde : hook {bleu}
+sonde ~> moi : 3 j sans succès, erreur {bleu}
+mdp ~> papier : copie à la main {gris}
+ha ~> box : sous-compte {orange}
+plan {
+plan   outil  box     sonde
+films  jeux   snap    moi
+.      mdp    papier  hors
+m      t      x       ha
+}""")
+        self.assertIn("un seul disque, aucune copie", texts(self.data))
+        self.assertIn("câble", texts(self.data))
+        self.assertNotIn("prévu", [t for t in texts(self.data)][-6:])       # un trait gris n'est pas « prévu »
+        frame = next(e for e in self.data["elements"] if e["type"] == "rectangle" and not e["groupIds"])
+        self.assertGreater(at["Copie papier"][0], frame["x"] + frame["width"])
 
-    def test_long_cycle_en_hauteur_et_un_point_par_etat_final(self):
-        states = ["initial a = Créé"] + [f"actif {i} = Étape {i}" for i in "bcdef"] + ["terminé g = Livré", "terminé h = Retourné"]
-        data = scene("\n".join(["cycle Colis", *states, "a > b > c > d > e > f > g", "f > h"]))
-        self.assertGreater(data["elements"][-1]["y"] - data["elements"][0]["y"], 500)
+    def test_points_d_un_cycle_hors_du_plan(self):
+        data = scene("cycle Colis\ninitial a = Créé\nactif b = En route\nterminé c = Livré\nterminé d = Retourné\na > b > c\nb > d\n"
+                     "plan {\na b c\n. . d\n}")
         dots = [e for e in data["elements"] if e["type"] == "ellipse" and e["backgroundColor"] != "transparent"]
         self.assertEqual(3, len(dots))                   # un départ, deux arrivées
+        self.assertEqual(render.validate(data), ([], []))
 
     def test_trait_sans_fleche(self):
-        arrows = [e for e in scene("infra R\npasserelle s = Switch\nappareil p = PC\ns -- p")["elements"] if e["type"] == "arrow"]
-        self.assertEqual([None], [e["endArrowhead"] for e in arrows])
+        self.boxes("infra R\npasserelle s = Switch\nappareil p = PC\ns -- p\nplan {\ns p\n}")
+        self.assertEqual([None], [e["endArrowhead"] for e in self.arrows])
 
-    def test_nom_de_cadre_jamais_barre_par_une_fleche(self):
-        data = scene("architecture T\ncadre serveur = Serveur {\nservice api = API | FastAPI\ndonnées base = Base\ndonnées file = File\n"
-                     "service notif = Notifications | Celery\n}\ncadre externes = Services externes {\nexterne gcal = Google Calendar\n"
-                     "externe sms = Service SMS | Twilio\n}\napi > base : lit et écrit\napi > file : pousse\nnotif > file : consomme\n"
-                     "notif > sms : envoie les SMS\napi > gcal : synchronise")
-        self.assertEqual(render.validate(data), ([], []))
+    def test_post_it_a_sa_place(self):
+        at = self.boxes("workflow T\nétape a = A\nétape b = B\nnote n > b = À revoir\na > b\nplan {\na .\nb n\n}")
+        self.assertGreater(at["À revoir"][0], at["B"][2])
 
     def test_exemples_de_la_documentation(self):
         """Les descriptions montrées dans SKILL.md se dessinent sans avertissement."""
-        block = re.search(r"<<'FIN'\n(.*?)\nFIN", (ROOT / "SKILL.md").read_text(encoding="utf-8"), re.S).group(1)
-        self.assertEqual(render.validate(scene(block)), ([], []))
+        text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        for block in (re.search(r"<<'FIN'\n(.*?)\nFIN", text, re.S).group(1),
+                      re.search(r"```\n(architecture .*?)\n```", text, re.S).group(1)):
+            self.assertEqual(render.validate(scene(block)), ([], []))
 
     def test_schemas_tires_au_hasard(self):
-        """Quel que soit le graphe : ni erreur, ni bloc chevauché, ni texte posé sur un trait."""
-        for seed in range(40):
+        """Quels que soient le graphe et le plan : ni erreur, ni bloc chevauché, ni flèche à travers un bloc."""
+        for seed in range(60):
             r = random.Random(seed)
-            n = r.randint(4, 12)
-            lines = ["workflow Essai" if seed % 2 else "architecture Essai"]
-            role = "étape" if seed % 2 else "service"
-            for i in range(n):
-                if not seed % 2 and i == n // 2:
-                    lines.append("cadre Zone {")
-                lines.append(f"{role} n{i} = Bloc numéro {i}")
-            if not seed % 2:
-                lines.append("}")
-            pairs = {(r.randint(max(0, k - 3), k - 1), k) for k in range(1, n)} | {tuple(r.sample(range(n), 2)) for _ in range(2)}
+            cols, rows = r.randint(2, 5), r.randint(2, 5)
+            cells = [(c, y) for y in range(rows) for c in range(cols) if r.random() < 0.6][:14] or [(0, 0)]
+            grid = [["."] * cols for _ in range(rows)]
+            for k, (c, y) in enumerate(cells):
+                grid[y][c] = f"n{k}"
+                if c + 1 < cols and (c + 1, y) not in cells and r.random() < 0.3:
+                    grid[y][c + 1] = f"n{k}"             # bloc étendu
+            kind, role = r.choice([("workflow", "étape"), ("architecture", "données"), ("infra", "service"), ("cycle", "terminé")])
+            lines = [f"{kind} Essai"]
+            lines += [f"{role} n{k} = Bloc {'numéro ' * r.randint(0, 2)}{k}" + " {vert ok}" * (r.random() < 0.2) for k in range(len(cells))]
+            n = len(cells)
+            pairs = {tuple(r.sample(range(n), 2)) for _ in range(r.randint(0, n))} if n > 1 else ()
             lines += [f"n{a} > n{b}" + (" : libellé" if r.random() < 0.4 else "") for a, b in sorted(pairs)]
+            lines += ["plan {"] + [" ".join(row) for row in grid] + ["}"]
             with self.subTest(seed):
                 errors, warnings = render.validate(scene("\n".join(lines)))
-                self.assertEqual(errors + [w for w in warnings if "se croisent" not in w], [])
+                self.assertEqual(errors + [w for w in warnings if "chevauchement" in w or "traverse" in w or "trop large" in w], [])
 
 
 class Sequence(unittest.TestCase):

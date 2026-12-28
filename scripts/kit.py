@@ -226,10 +226,11 @@ class Diagram:
         return Node(el["id"], shape, x, y, w, h)
 
     def container(self, label, nodes=None, box=None, pad=30, head=44, color=FRAME, mono=False,
-                  label_pos="top-left") -> Node:
+                  label_pos="top-left", fill="transparent") -> Node:
         """Cadre en pointillés autour de `nodes` (marges auto) ou de `box`=(x, y, w, h).
         mono=True : nom en chasse fixe (type Structure).
-        label_pos : coin du nom, top-left | top-right | bottom-left | bottom-right."""
+        label_pos : coin du nom, top-left | top-right | bottom-left | bottom-right.
+        fill : teinte de fond ; le cadre doit alors être dessiné avant ses blocs."""
         if label_pos not in CORNERS:
             raise ValueError(f"label_pos inconnu : {label_pos} (choix : {', '.join(CORNERS)})")
         sx, sy = CORNERS[label_pos]
@@ -243,7 +244,7 @@ class Diagram:
             box = (x0, y0, x1 - x0, y1 - y0)
         x, y, w, h = box
         el = self._el("rectangle", x, y, w, h, strokeColor=color, strokeStyle="dashed", strokeWidth=1,
-                      roundness={"type": 3})
+                      backgroundColor=fill, roundness={"type": 3})
         self.text(label, x + 16 if sx < 0 else x + w - 16 - lw, y + 12 if sy < 0 else y + h - 12 - text_height(label, SUBT),
                   SUBT, color, align="left", mono=mono)
         return Node(el["id"], "container", x, y, w, h)

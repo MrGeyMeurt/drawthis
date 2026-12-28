@@ -150,7 +150,8 @@ def validate(data):
         for g in e.get("groupIds") or []:
             groups.setdefault(g, []).append(e)
     nodes = [e for e in els if e["type"] in SHAPES and e.get("backgroundColor", "transparent") != "transparent"
-             and e.get("width", 0) >= 60 and e.get("height", 0) >= 40]
+             and e.get("width", 0) >= 60 and e.get("height", 0) >= 40
+             and not (e.get("strokeStyle") == "dashed" and not e.get("groupIds"))]     # cadre teinté : pas un bloc
     n_blocks = len({(e.get("groupIds") or [e["id"]])[0] for e in nodes
                     if e.get("strokeColor") != "#fab005"})   # post-it exclus ; badges déjà trop petits
     if n_blocks > MAX_NODES:

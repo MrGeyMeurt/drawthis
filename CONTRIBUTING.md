@@ -24,9 +24,17 @@ tourne avec la version installée. Ne jamais retirer ni renommer un rôle ou une
 description, un paramètre ou une fonction du kit : seulement en ajouter. Un changement de rendu ou de
 placement s'applique aussi aux anciens schémas dès qu'ils sont re-rendus.
 
+## Mise en page
+
+Qui est à côté de qui se décide dans le `plan { … }` de la description, écrit par Claude selon les règles
+de `SKILL.md` ; `layout.py` ne déplace jamais un bloc. Il garantit le reste : blocs semblables de même
+taille, écarts réguliers, bloc partagé étiré pour garder les flèches droites, aucun étranger dans un
+cadre (refusé avec un message), liens à angle droit avec le moins de coudes et de croisements. Un schéma
+mal composé se corrige dans le plan ; un défaut qui revient sur plusieurs plans, dans `layout.py`.
+
 ## Tests
 
-`python -m unittest discover tests` : lecture des descriptions, placement automatique, `--check` et
+`python -m unittest discover tests` : lecture des descriptions, plan, tracé des liens, `--check` et
 placement du kit, sans navigateur ni Internet.
 
 ## Arborescence
@@ -39,7 +47,7 @@ examples/            un générateur Python par type de schéma (placement à la
 tests/               tests des descriptions, du placement et de `--check`
 scripts/
 ├── spec.py          lit la description texte, choisit couleurs, formes et légende
-├── layout.py        place les blocs et trace les liens
+├── layout.py        tire du plan (la grille écrite dans la description) tailles, écarts et tracé des liens
 ├── kit.py           fonctions de dessin (bibliothèque standard)
 ├── render.py        validation + rendu avec le navigateur installé
 └── metrics.json     largeurs estimées des polices (remplacées par des mesures au 1er rendu)

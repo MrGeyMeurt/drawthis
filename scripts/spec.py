@@ -1,6 +1,7 @@
 """
-Description texte d'un schéma → dessin complet. Claude écrit le contenu, ce module fait le reste :
-couleurs et formes de la charte, placement (layout.py), libellés, légende, cartouche.
+Description texte d'un schéma → dessin complet. Claude écrit le contenu et le plan (qui est à côté de
+qui), ce module fait le reste : couleurs et formes de la charte, tailles, écarts et tracé des liens
+(layout.py), libellés, légende, cartouche.
 
     workflow Alertes : cycle de vérification
     début alarme = Alarme | toutes les 10 min
@@ -10,7 +11,12 @@ couleurs et formes de la charte, placement (layout.py), libellés, légende, car
     alarme > pause
     pause > fini : oui
     pause > recup : non
-    recup > alarme
+    recup > alarme : suivante
+    plan {
+    alarme  .
+    pause   fini
+    recup   .
+    }
 
 Syntaxe complète : SKILL.md. Bibliothèque standard uniquement.
 """
@@ -45,7 +51,9 @@ ALIAS = {"declencheur": "debut", "start": "debut", "step": "etape", "decision": 
          "active": "actif", "waiting": "attente", "done": "termine", "error": "erreur", "kept": "garde", "changed": "modifie",
          "new": "nouveau", "removed": "retire", "composant": "service", "frame": "cadre", "group": "cadre",
          "cycle-de-vie": "cycle", "matrix": "matrice", "lifecycle": "cycle", "actor": "acteur", "ai": "ia"}
+ATTRS = {*COLORS, *LINKS, "prevu", "planned", "pointille", "dashed", "rect", "ellipse", "cylinder", "diamond"}
 ORDER = ["gris", "bleu", "jaune", "violet", "blanc", "vert", "rouge"]
+TINT = ("#f8f9fa", "#ffffff")       # fond des cadres, selon le niveau
 
 
 class SpecError(ValueError):
@@ -66,8 +74,16 @@ def is_spec(text):
 # ================================================================== lecture
 def _attrs(line):
     """Sépare « … {attr, attr} » : (ligne sans attributs, [attributs])."""
-    m = re.search(r"\s*\{([^{}]+)\}\s*$", line)
-    return (line[:m.start()], [a.strip() for a in m.group(1).split(",") if a.strip()]) if m else (line, [])
+    m = re.search(r"\s*\{([^{}]+)\}\s*$", re.sub(r"\}\s*\{", ", ", line))
+    if not m:
+        return line, []
+    out = []
+    for a in m.group(1).split(","):
+        if out and key(a.split()[0] if a.split() else "") not in ATTRS:      # virgule dans le texte d'un badge
+            out[-1] += "," + a.rstrip()
+        elif a.strip():
+            out.append(a.strip())
+    return line[:m.start()], out
 
 
 def _pair(s):
@@ -84,14 +100,17 @@ def parse(text):
     kind = key(kind)
     if kind not in KINDS:
         raise SpecError(f"première ligne : « <type> Titre », type parmi {', '.join(KINDS)}")
-    doc = {"kind": kind, "title": title.strip(), "opts": opts, "sub": None, "nodes": [], "groups": {}, "links": [], "notes": [],
-           "legend": {}, "body": [], "cols": None}
+    doc = {"kind": kind, "title": title.strip(), "opts": [o.strip() for a in opts for o in a.split(",")], "sub": None, "nodes": [], "groups": {}, "links": [], "notes": [],
+           "legend": {}, "body": [], "cols": None, "plan": []}
     ids, stack = {}, []
 
     def fail(n, msg):
         raise SpecError(f"ligne {n} : {msg}")
 
     for n, line in lines[1:]:
+        if stack[-1:] == ["plan"] and line != "}":
+            doc["plan"].append(line.split())
+            continue
         if line == "}":
             if not stack:
                 fail(n, "« } » sans cadre ouvert")
@@ -103,6 +122,9 @@ def parse(text):
             if word in ("loop", "opt", "alt") and kind == "sequence":
                 stack.append(word)
                 doc["body"].append(("open", word, rest.strip()))
+                continue
+            if word == "plan" and kind in GRAPHS:
+                stack.append("plan")
                 continue
             if word != "cadre":
                 fail(n, "un bloc ouvrant s'écrit « cadre Nom { »" + (" ou « loop/opt/alt condition { »" if kind == "sequence" else ""))
@@ -137,9 +159,9 @@ def parse(text):
             doc["body"].append(("else", rest.strip()))
             continue
         left, eq, right = line.partition("=")
-        if eq and ">" not in left:
-            words = left.split()
-            w = key(words[0]) if words else ""
+        words = left.split()
+        w = key(words[0]) if words else ""
+        if eq and (">" not in left or w in ("legende", "legend", "note")):
             if w == "sous-titre" or w == "subtitle":
                 doc["sub"] = right.strip()
                 continue
@@ -150,7 +172,11 @@ def parse(text):
                 doc["legend"][" ".join(words[1:])] = right.strip()
                 continue
             if w == "note":
-                doc["notes"].append((words[1] if len(words) > 1 else None, right.strip().replace("\\n", "\n")))
+                nid, _, target = (x.strip() for x in left.strip()[len(words[0]):].partition(">"))
+                if not nid or nid in ids:
+                    fail(n, "un post-it s'écrit « note id = texte » ou « note id > bloc = texte », avec un id libre")
+                ids[nid] = "note"
+                doc["notes"].append((nid, target or None, right.strip().replace("\\n", "\n")))
                 continue
             role = "acteur" if w == "acteur" else w
             if role not in ROLES and role != "acteur":
@@ -182,9 +208,9 @@ def parse(text):
         for e in (l["a"], l["b"]):
             if e not in ids:
                 fail(l["n"], f"« {e} » n'est pas déclaré (connus : {', '.join(ids)})")
-    for nid, _ in doc["notes"]:
-        if nid is not None and nid not in ids:
-            raise SpecError(f"note : « {nid} » n'est pas déclaré")
+    for _, target, _ in doc["notes"]:
+        if target is not None and target not in ids:
+            raise SpecError(f"note : « {target} » n'est pas déclaré")
     return doc
 
 
@@ -209,12 +235,13 @@ def _diagram(doc):
                    date=False if "sans date" in o else date)
 
 
-def _legend(d, doc, roles, links, colors=()):
+def _legend(d, doc, roles, links, colors):
     """Légende déduite des rôles et des traits utilisés, dès 4 couleurs ou un trait à expliquer."""
     en = d.lang == "en"
     names, custom = {}, {key(k): v for k, v in doc["legend"].items()}
-    for r in roles:
-        color = _color(doc["kind"], r)
+    for r, color in zip(roles, colors):
+        if color != _color(doc["kind"], r):          # bloc recoloré : seul un nom donné en légende a un sens
+            continue
         label = ROLES["service" if r == "ia" and doc["kind"] in ("architecture", "infra") else r][3 if en else 2]
         names.setdefault(color, [])
         if label not in names[color]:
@@ -225,13 +252,13 @@ def _legend(d, doc, roles, links, colors=()):
         items = [(c, n + (" (✦ = AI model)" if en else " (✦ = modèle IA)") if c == _color(doc["kind"], "ia") and c not in custom else n) for c, n in items]
     lines = {}
     for color, dashed, what in links:
-        if color != "noir" or dashed:
+        if color != "noir" or dashed or ">noir" in custom:
             lines.setdefault((color, dashed), []).append(what)
     for (color, dashed), what in lines.items():
         label = custom.get(f"~{color}" if dashed else f">{color}") or custom.get(f"~> {color}") or custom.get(f"> {color}") \
             or (color not in names and custom.get(color)) or ((color, not dashed) not in lines and custom.get(f"~{color}"))
         if not label:
-            known = [w for w in dict.fromkeys(what) if w]
+            known = [w.replace("\n", " ") for w in dict.fromkeys(what) if w]
             if not known:
                 continue
             label = []                # début commun des libellés : « sauvegarde hebdo », « sauvegarde nuit »
@@ -250,30 +277,53 @@ def _color(kind, role):
 
 
 # ================================================================== graphes (workflow, architecture, infra, cycle)
+def _dots(kind, nodes, links, plan):
+    """Cycle de vie : point de départ avant l'état initial, double cercle après chaque état final, dans le
+    prolongement de la flèche voisine. Agrandit le plan si la case manque."""
+    if kind != "cycle":
+        return
+    outgoing = {l["a"] for l in links}
+    ends = [("·début", n["id"], "·start") for n in nodes if n["role"] == "initial"][:1] + \
+           [("·fin " + n["id"], n["id"], "·end") for n in nodes if n["role"] == "termine" and n["id"] not in outgoing]
+    for dot, nid, role in ends:
+        at = [(c, r) for r, row in enumerate(plan) for c, x in enumerate(row) if x == nid]
+        if not at:
+            continue                                 # état absent du plan : signalé par read_plan
+        near = next((l["b"] if role == "·start" else l["a"] for l in links if nid == l["a" if role == "·start" else "b"]), None)
+        o = [(c, r) for r, row in enumerate(plan) for c, x in enumerate(row) if x == near] or [(at[0][0], at[0][1] + 1)]
+        dx, dy = at[0][0] - o[0][0], at[0][1] - o[0][1]
+        ways = sorted([(1, 0), (-1, 0), (0, 1), (0, -1)], key=lambda w: -(w[0] * dx + w[1] * dy) / (abs(dx) + abs(dy) or 1))
+        spots = [((at[-1] if wx + wy > 0 else at[0]), wx, wy) for wx, wy in ways]
+        spots = [(c + wx, r + wy, wx, wy) for (c, r), wx, wy in spots]
+        c, r, wx, wy = next((p for p in spots if not (0 <= p[1] < len(plan) and 0 <= p[0] < len(plan[0])) or plan[p[1]][p[0]] == "."),
+                            spots[0])
+        if not (0 <= r < len(plan)) or wy and plan[r][c] != ".":                # rangée ajoutée ; un bloc étendu le reste
+            r = max(r, 0) + (wy < 0 <= r)
+            around = zip(plan[r - 1], plan[r]) if 0 < r < len(plan) else ()
+            plan.insert(r, [a if a == b else "." for a, b in around] or ["."] * len(plan[0]))
+        elif not (0 <= c < len(plan[0])) or wx and plan[r][c] != ".":
+            c = max(c, 0) + (wx < 0 <= c)
+            for row in plan:
+                row.insert(c, row[c] if 0 < c < len(row) and row[c - 1] == row[c] else ".")
+        plan[r][c] = dot
+        nodes.append({"id": dot, "role": role, "group": (), "attrs": []})
+        a, b = (dot, nid) if role == "·start" else (nid, dot)
+        links.append({"a": a, "b": b, "dashed": False, "label": None, "attrs": []})
+
+
 def _graph(doc):
     kind = doc["kind"]
-    opts = [key(o) for o in doc["opts"]]
-    flow = "down" if kind == "workflow" else "right"
-    if "vertical" in opts:
-        flow = "down"
-    if "horizontal" in opts:
-        flow = "right"
     nodes, links = [dict(n) for n in doc["nodes"]], [dict(l) for l in doc["links"]]
     if not nodes:
         raise SpecError("aucun bloc")
-    en = "en" in opts
-    if kind == "cycle":                              # point de départ, double cercle de fin
-        outgoing = {l["a"] for l in links}
-        for n in [n for n in nodes if n["role"] == "initial"][:1]:
-            nodes.insert(0, {"id": "·début", "role": "·start", "group": (), "attrs": []})
-            links.insert(0, {"a": "·début", "b": n["id"], "dashed": False, "label": None, "attrs": []})
-        for n in [n for n in nodes if n["role"] == "termine" and n["id"] not in outgoing]:
-            nodes.append({"id": "·fin " + n["id"], "role": "·end", "group": (), "attrs": []})
-            links.append({"a": n["id"], "b": "·fin " + n["id"], "dashed": False, "label": None, "attrs": []})
+    if not doc["plan"]:
+        raise SpecError("plan manquant : ajouter « plan { » suivi d'une ligne de cases par rangée (ids des blocs, « . » = case vide)")
+    wide = max(len(r) for r in doc["plan"])
+    plan = [r + ["."] * (wide - len(r)) for r in doc["plan"]]
+    _dots(kind, nodes, links, plan)
     items = []
     for n in nodes:
-        n["badge"] = n.get("badge")
-        n["dashed"] = n["role"] == "manque"
+        n["badge"], n["dashed"] = None, n["role"] == "manque"
         if n["role"] in ("·start", "·end"):
             s = 18 if n["role"] == "·start" else 26
             items.append(layout.Item(n["id"], s, s, "dot", (), n["role"]))
@@ -292,127 +342,116 @@ def _graph(doc):
             else:
                 raise SpecError(f"attribut inconnu « {a} » sur {n['id']} (prévu, une couleur, ou « couleur texte » pour un badge)")
         n["title"] = _wrap(n["title"], 12 if n["shape"] == "diamond" else 24)
+        n["sub"] = n["sub"] and _wrap(n["sub"], 34)
         if n["role"] == "ia" and not n["title"].startswith("✦"):
             n["title"] = "✦ " + n["title"]
         w, h = Diagram.size_for(n["title"], n["sub"], n["shape"])
-        items.append(layout.Item(n["id"], w, h, n["shape"], n["group"], n["role"], 40 if n["badge"] else 0))
-    for i, (target, text) in enumerate(doc["notes"]):   # post-it : bloc relié par une ligne de rappel
+        items.append(layout.Item(n["id"], w, h, n["shape"], n["group"], n["role"], 36 if n["badge"] else 0))
+    for shape in ("rect", "cylinder"):               # blocs semblables : même hauteur
+        same = [i for i in items if i.shape == shape]
+        for i in same:
+            i.h = max(j.h for j in same if j.h <= i.h * 1.4)
+    for nid, target, text in doc["notes"]:           # post-it : bloc relié par une ligne de rappel
         text = "\n".join(_wrap(t, 26) for t in text.split("\n"))
-        nid = f"·note{i}"
         nodes.append({"id": nid, "role": "·note", "title": text, "attrs": []})
         items.append(layout.Item(nid, text_width(text, SUBT) + 32, text_height(text, SUBT) + 28, "rect", (), "note"))
         if target:
-            links.append({"a": nid, "b": target, "dashed": False, "label": None, "attrs": [], "leader": True})
+            links.append({"a": nid, "b": target, "dashed": False, "label": None, "attrs": [], "leader": True, "line": True})
     lks = []
     for l in links:
         l["label"] = l["label"] and _wrap(l["label"], 20)
-        lw = text_width(l["label"], SUBT) if l["label"] else 0
-        lks.append(layout.Link(l["a"], l["b"], lw, weight=0.6 if l.get("leader") else 1.0))
-    if kind == "cycle" and "horizontal" not in opts:    # plus de cinq états à la suite : illisible en largeur
-        layout.find_back([i.id for i in items], layout.flatten(lks, items), ["·début"])
-        if len(layout.main_path(items, lks, [i.id for i in items if i.kind == "·end"])) > 6:
-            flow = "down"
-    ratio = 0.7 if "a4" in opts else 16 / 9 if "diapo" in opts or "slide" in opts else None
-    best = None
-    for plan in layout.solve(items, lks, flow, ratio, axis=kind in ("workflow", "cycle")):
-        drawn = _draw(doc, nodes, links, lks, plan, en)
-        if best is None or drawn[1] < best[1]:
-            best = drawn
-        if best[1] == 0:
-            break
-    return best[0]
+        lw, lh = (text_width(l["label"], SUBT), text_height(l["label"], SUBT)) if l["label"] else (0, 0)
+        l["narrow"] = l["label"] and _wrap(l["label"].replace("\n", " "), 11)
+        style = ("rappel", len(lks)) if l.get("leader") else (l["dashed"], bool(l.get("line")), *(key(a) for a in l["attrs"]))
+        lks.append(layout.Link(l["a"], l["b"], lw, lh, style,
+                               l["label"] and (text_width(l["narrow"], SUBT), text_height(l["narrow"], SUBT)), l["label"]))
+    layout.find_back([i.id for i in items], [k for l, k in zip(links, lks) if not l.get("leader")],
+                     [i.id for i in items if i.kind in ("debut", "initial", "·start")])
+    if kind not in ("workflow", "cycle"):
+        for l in lks:
+            l.back = False
+    names = {g: v["name"] for g, v in doc["groups"].items()}
+    try:
+        placed = layout.Plan(items, lks, plan, names, {g: text_width(n, SUBT) + 34 for g, n in names.items()})
+    except layout.PlanError as e:
+        raise SpecError(str(e)) from None
+    return _draw(doc, nodes, links, lks, placed)
 
 
-def _draw(doc, nodes, links, lks, plan, en):
-    """Dessine un placement ; renvoie (Diagram, gêne) : la gêne compte les libellés mal posés."""
-    d = _diagram(doc)
-    placed = {}
-    for n in nodes:
-        cx, cy = plan.center[n["id"]]
-        if n["role"] == "·start":
-            placed[n["id"]] = d.start(cx, cy)
-        elif n["role"] == "·end":
-            placed[n["id"]] = d.end(cx, cy)
-        elif n["role"] == "·note":
-            it = plan.items[n["id"]]
-            placed[n["id"]] = d.note(n["title"], cx - it.w / 2, cy - it.h / 2)
+def _style(kind, l, back, en):
+    """Couleur, pointillés et nom en légende d'un lien."""
+    color, dashed, what = "noir", l["dashed"], l["label"]
+    given = [key(a) for a in l["attrs"]]
+    if back and not given:
+        color, dashed, what = "bleu", True, {"workflow": ("boucle", "loop")}.get(kind, ("retour", "back"))[1 if en else 0]
+    for a, k in zip(l["attrs"], given):
+        if k in ("prevu", "planned"):
+            color, dashed, what = "gris", True, "planned" if en else "prévu"
+        elif k in LINKS:
+            color = k
+        elif k in ("pointille", "dashed"):
+            dashed = True
         else:
-            placed[n["id"]] = b = d.block(n["title"], n["sub"], n["color"], cx, cy, shape=n["shape"], dashed=n["dashed"],
-                                          w=plan.width.get(n["id"]))
-            if n["badge"]:
-                d.badge(b, *n["badge"])
-    lines, styles = [], []
-    for k, (l, lk) in enumerate(zip(links, lks)):
-        pts = plan.points.get(k)
-        if not pts:
-            continue
-        lines.append((k, pts))
-    solid = [(n.left, n.top, n.right, getattr(n, "badge_bottom", n.bottom)) for n in placed.values()]
-    segs = [(k, s) for k, p in lines for s in zip(p, p[1:])]
-    trouble, heads = 0, []
-    order = sorted(doc["groups"], key=lambda g: -len(doc["groups"][g]["parents"]))
-    for g in order:                                  # nom du cadre : le premier coin libre
-        members = [placed[n["id"]] for n in nodes if g in n.get("group", ())]
-        inner = [placed[h] for h in order if doc["groups"][h]["parents"][-1:] == (g,) and h in placed]
-        if not members:
-            continue
-        name = doc["groups"][g]["name"]
+            raise SpecError(f"attribut de lien inconnu « {a} » ({', '.join(LINKS)}, pointillé, prévu)")
+    return color, dashed, what
+
+
+def _draw(doc, nodes, links, lks, plan):
+    d = _diagram(doc)
+    en = d.lang == "en"
+    lines = [(k, *plan.own(k)) for k in range(len(links)) if k in plan.points]
+    segs = [(k, s) for k, p, *_ in lines for s in zip(p, p[1:])]
+    placed, heads, borders = {}, [], []
+    order = sorted(plan.groups, key=lambda g: len(plan.groups[g][1]))
+    for g in order:                                  # cadres d'abord : ils passent sous les blocs
         x0, y0, x1, y1 = plan.frame[g]
-        w, h = text_width(name, SUBT), text_height(name, SUBT)
-        spots = {pos: (x0 + 16 if sx < 0 else x1 - 16 - w, y0 + 12 if sy < 0 else y1 + layout.HEAD - layout.PAD - 12 - h)
-                 for pos, (sx, sy) in CORNERS.items() if sy < 0 or not any(g in (l["a"], l["b"]) for l in links)}
-        pos = next((p for p, (x, y) in spots.items() if not any(_touch(s, (x, y, x + w, y + h)) for _, s in segs)), None)
-        trouble += pos is None
-        pos = pos or "top-left"
-        placed[g] = d.container(name, inner + members, label_pos=pos)
-        x, y = spots[pos]
-        heads.append((x, y, x + w, y + h))
-    borders = []
-    for g in order:
-        if g in placed:
-            c = placed[g]
-            borders += [((c.left, c.top), (c.right, c.top)), ((c.left, c.bottom), (c.right, c.bottom)),
-                        ((c.left, c.top), (c.left, c.bottom)), ((c.right, c.top), (c.right, c.bottom))]
-    labels = []
-    loop = {"workflow": ("boucle", "loop"), "cycle": ("retour", "back")}.get(doc["kind"], ("retour", "back"))[1 if en else 0]
-    for k, pts in lines:
-        l, lk = links[k], lks[k]
+        name, w, h = doc["groups"][g]["name"], text_width(doc["groups"][g]["name"], SUBT), text_height("x", SUBT)
+        spots = {pos: (x0 + 16 if sx < 0 else x1 - 16 - w, y0 + 12) for pos, (sx, sy) in CORNERS.items() if sy < 0}
+        pos = next((p for p, (x, y) in spots.items() if not any(_touch(s, (x, y, x + w, y + h)) for _, s in segs)), "top-left")
+        placed[g] = d.container(name, box=(x0, y0, x1 - x0, y1 - y0), label_pos=pos, fill=TINT[len(plan.groups[g][1]) % 2])
+        heads.append((*spots[pos], spots[pos][0] + w, spots[pos][1] + h))
+        borders += [((x0, y0), (x1, y0)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1)), ((x1, y0), (x1, y1))]
+    solid = []
+    for n in nodes:
+        (cx, cy), (w, h) = plan.center[n["id"]], plan.size[n["id"]]
+        if n["role"] in ("·start", "·end"):
+            b = (d.start if n["role"] == "·start" else d.end)(cx, cy)
+        elif n["role"] == "·note":
+            b = d.note(n["title"], cx - w / 2, cy - h / 2, w=w)
+        else:
+            b = d.block(n["title"], n["sub"], n["color"], cx, cy, shape=n["shape"], dashed=n["dashed"], w=w, h=h)
+            if n["badge"]:
+                d.badge(b, *n["badge"], gap=10)
+        placed[n["id"]] = b
+        solid.append((b.left, b.top, b.right, getattr(b, "badge_bottom", b.bottom)))
+    labels, styles, said = [], [], set()
+    for k, pts, cut_a, cut_b in lines:
+        l = links[k]
         if l.get("leader"):
-            a, b = pts[0], pts[-1]
+            a = pts[0]
             d._el("line", *a, max(abs(p[0] - a[0]) for p in pts), max(abs(p[1] - a[1]) for p in pts),
                   points=[[round(x - a[0], 2), round(y - a[1], 2)] for x, y in pts], strokeColor=FRAME, strokeStyle="dotted")
             continue
-        color, dashed, what = "noir", l["dashed"], l["label"]
-        given = [key(a) for a in l["attrs"]]
-        if lk.back and doc["kind"] in ("workflow", "cycle") and not given:
-            color, dashed, what = "bleu", True, loop
-        for a, k0 in zip(l["attrs"], given):
-            if k0 in ("prevu", "planned"):
-                color, dashed, what = "gris", True, "planned" if en else "prévu"
-            elif k0 in LINKS:
-                color = k0
-            elif k0 in ("pointille", "dashed"):
-                dashed = True
-            else:
-                raise SpecError(f"attribut de lien inconnu « {a} » ({', '.join(LINKS)}, pointillé, prévu)")
+        color, dashed, what = _style(doc["kind"], l, lks[k].back, en)
         styles.append((color, dashed, what))
-        spec = d.arrow(placed[l["a"]], placed[l["b"]], sides=("right", "left"), color=color, dashed=dashed, spread=False,
-                       head=not l.get("line"))
+        spec = d.arrow(pts[0] if cut_a else placed[l["a"]], pts[-1] if cut_b else placed[l["b"]], sides=("right", "left"),
+                       color=color, dashed=dashed, spread=False, head=not l.get("line") and not cut_b)
         spec["path"] = pts
-        if l["label"]:
-            text = l["label"]
+        shared = (plan.router.trunk.get(k), l["label"])
+        if l["label"] and not ((cut_a or cut_b) and shared in said):       # une fois par tronc commun
+            said.add(shared)
+            text = l["narrow"] if lks[k].upright else l["label"]
             w, h = text_width(text, SUBT), text_height(text, SUBT)
-            choix = next((n for n in nodes if n["id"] == l["a"]), {}).get("role") == "choix"
-            cost, x, y = _label_spot(pts, w, h, solid + heads, labels, segs, borders, k, choix)
-            trouble += cost > 20
+            near = plan.items.get(l["a"]) is not None and plan.items[l["a"]].shape == "diamond"
+            _, x, y = _label_spot(pts, w, h, solid + heads, labels, segs, borders, k, near)
             labels.append((x, y, x + w, y + h))
-            col = LINKS[color] if color != "noir" else SUB
-            d.text(text, x, y, SUBT, col, align="left")
-    roles = ["erreur" if n["role"] == "fin" and n["color"] == "rouge" else n["role"] for n in nodes if not n["role"].startswith("·")]
-    if any(n.get("planned") for n in nodes) and not any(s[2] in ("prévu", "planned") for s in styles):
+            d.text(text, x, y, SUBT, LINKS[color] if color != "noir" else SUB, align="left")
+    real = [n for n in nodes if not n["role"].startswith("·")]
+    roles = ["erreur" if n["role"] == "fin" and n["color"] == "rouge" else n["role"] for n in real]
+    if any(n.get("planned") and not n["badge"] for n in real) and not any(s[:2] == ("gris", True) for s in styles):
         styles.append(("gris", True, "planned" if en else "prévu"))
-    _legend(d, doc, roles, styles, [n["color"] for n in nodes if not n["role"].startswith("·")])
-    return d, trouble
+    _legend(d, doc, roles, styles, [n["color"] for n in real])
+    return d
 
 
 def _touch(seg, box, m=3):

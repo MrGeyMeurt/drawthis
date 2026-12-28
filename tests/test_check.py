@@ -90,9 +90,9 @@ class Remplacement(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             png = Path(tmp) / "s.png"
             blank = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\0IEND\xaeB`\x82"
-            png.write_bytes(render.png_add_text(blank, {render.GEN_KEY: "workflow T\nétape a = Avant\nfin b = B\na > b"}))
-            _, src = load_scene(png, [("étape a = Avant", "étape a = Après\nétape c = C"), ("a > b", "a > c > b")])
-            self.assertEqual(src, "workflow T\nétape a = Après\nétape c = C\nfin b = B\na > c > b")
+            png.write_bytes(render.png_add_text(blank, {render.GEN_KEY: "workflow T\nétape a = Avant\nfin b = B\na > b\nplan {\na\nb\n}"}))
+            _, src = load_scene(png, [("étape a = Avant", "étape a = Après\nétape c = C"), ("a > b", "a > c > b"), ("a\nb", "a\nc\nb")])
+            self.assertEqual(src, "workflow T\nétape a = Après\nétape c = C\nfin b = B\na > c > b\nplan {\na\nc\nb\n}")
             with self.assertRaises(SystemExit):
                 load_scene(png, [("absent", "x")])
 

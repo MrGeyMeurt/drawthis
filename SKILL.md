@@ -6,13 +6,13 @@ description: Crée ou met à jour des schémas présentables au style Excalidraw
 # drawthis — schémas Excalidraw
 
 Un schéma = **un seul fichier PNG** : l'image, la scène Excalidraw (réouvrable sur excalidraw.com) et
-sa source, pour les mises à jour. Tu écris **le contenu** ; le script choisit couleurs, formes,
-placement, flèches, légende et date, puis vérifie.
+sa source, pour les mises à jour. Tu écris **le contenu** et **le plan** (qui est à côté de qui) ; le
+script choisit couleurs, formes, tailles, écarts, flèches, légende et date, puis vérifie.
 
 ## Dessiner
 
 Ce fichier suffit : ne rien lire d'autre, ne rien vérifier ni installer par avance. Écrire la
-description directement, sans brouillon ni réflexion sur la mise en page. **Dans un même message, deux
+description directement, sans brouillon : le soin va au plan. **Dans un même message, deux
 appels à la suite** : la commande (outil Bash), puis la lecture du PNG qu'elle produit (chemins absolus, sans `cd`).
 
 ```
@@ -28,14 +28,21 @@ pause > fini : oui
 pause > recup : non
 recup > tri > fini
 tri > recup : page suivante
+plan {
+alarme  .
+pause   .
+recup   .
+tri     .
+fini    .
+}
 FIN
 ```
 
-Puis regarder vraiment l'image : contenu juste, lisible, rien qui se chevauche. Tout va bien → livrer,
-sans retoucher pour une nuance. Erreur de contenu, texte illisible ou ligne `ATTENTION` → corriger, sans
-renvoyer la description : `render.py <schéma>.png --sub "ancien texte" "nouveau texte"` (répétable,
-retours à la ligne permis), puis relire le PNG dans le même message. 3 essais au plus ; s'il reste un
-défaut, le dire.
+Puis regarder vraiment l'image : contenu juste, lisible, bien rangé (rien qui se croise ou se chevauche,
+pas de grand vide, pas de long détour). Tout va bien → livrer, sans retoucher pour une nuance. Sinon, ou
+sur une ligne `ATTENTION`, corriger, le plus souvent en déplaçant un mot du plan, sans renvoyer la
+description : `render.py <schéma>.png --sub "ancien texte" "nouveau texte"` (répétable, retours à la
+ligne permis), puis relire le PNG dans le même message. 3 essais au plus ; s'il reste un défaut, le dire.
 
 ## Écrire la description
 
@@ -56,12 +63,62 @@ Boucles, points de début et de fin, légende : automatiques.
 | `matrice` | `gardé` `modifié` `nouveau` `retiré` | actuel → cible |
 
 - Cadre (zone, machine, lieu), 2 niveaux au plus : `cadre srv = Serveur · Debian {` … `}` ; un lien peut viser un cadre.
-- Attributs de bloc : `{prévu}` (pointillés), `{vert chiffré}` (badge de statut : vert, jaune ou rouge + texte).
-- Attributs de lien : `{prévu}`, ou une couleur pour distinguer des réseaux : `pc ~> srv : VPN {bleu}`,
-  `ssd ~> nas : copie {orange}` ; nom en légende si besoin : `légende ~orange = sauvegarde`.
-- `note id = texte` : post-it, pour un fait hors du flux. `sous-titre = …` : contexte, jamais une date.
-- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{date 19 déc. 2026}`,
-  `{horizontal}`, `{vertical}`, `{a4}`, `{diapo}`.
+- Attributs de bloc : `{prévu}` (pointillés), `{vert chiffré}` (badge de statut : couleur + texte),
+  `{vert}` (couleur du bloc). Plusieurs : `{prévu, jaune à confirmer}`. Couleurs de bloc : gris, bleu, vert,
+  jaune, rouge, violet, blanc.
+- Attributs de lien : `{prévu}`, ou une couleur pour distinguer des réseaux ou des usages : `pc ~> srv : VPN {bleu}`.
+  Couleurs de lien : noir, gris, bleu, orange, rouge, vert.
+- Nom en légende, si celui déduit ne convient pas : `légende vert = libre` (bloc), `légende >bleu = câble`
+  (trait plein), `légende ~orange = sauvegarde` (pointillés).
+- `note id = texte` ou `note id > bloc = texte` : post-it, pour un fait hors du flux ; à placer dans le plan. `sous-titre = …` : contexte, jamais une date.
+- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{date 19 déc. 2026}`.
+
+## Composer le plan
+
+Obligatoire pour `workflow`, `architecture`, `infra` et `cycle` : une grille, un mot = un bloc, `.` = case
+vide. C'est elle qui fait un beau schéma. Exemple, pour une architecture :
+
+```
+architecture Suivi de colis
+client site = Site | React
+client appli = Appli | Flutter
+cadre srv = Serveur {
+service api = API | FastAPI
+données base = Base | PostgreSQL
+données file = File | Redis
+service worker = Worker | Celery
+}
+externe sms = Service SMS
+site, appli > api : HTTPS
+api > base : lit et écrit
+api > file : ajoute une tâche
+worker > file : consomme
+worker > sms : prévient
+plan {
+site   api  base    .
+appli  api  file    .
+.      .    worker  sms
+}
+```
+
+1. **Un axe.** Chemin principal sur une seule ligne droite : `workflow` en colonne, de haut en bas ;
+   les autres de gauche à droite (demandeurs, services, données, externes).
+2. **Liés = voisins**, sur la même rangée ou la même colonne, sans bloc entre eux : la flèche est
+   droite. Chercher la grille où le plus de liens sont droits et où aucun ne se croise.
+3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée), les uns sous les autres.
+4. **Bloc partagé étendu** : son mot répété en face de chacun de ses voisins (`api` ci-dessus, un
+   broker, une base lue par trois services). Les cases répétées forment un rectangle.
+5. **Choix** : la suite normale dessous, l'autre issue à droite, sur la même rangée, au plus près de
+   l'endroit où elle rejoint le flux. Deux boucles ou plus : de côtés différents.
+6. **Cadre** = rectangle de cases sans aucun étranger dedans ; ce qui est dehors se range sur les bords,
+   en face du bloc auquel il est lié.
+7. **Compact** : 3 à 6 colonnes en largeur, pas de rangée pour un seul bloc isolé s'il tient ailleurs,
+   grands trous à combler. Sans liens (inventaire) : grille pleine, dans l'ordre de lecture.
+8. Support : A4 debout → 2 ou 3 colonnes ; diapo → plus large que haut.
+
+Les points de début et de fin d'un `cycle` s'ajoutent seuls, hors du plan.
+
+## Autres types
 
 ```
 séquence Recherche d'annonces          structure Image Docker : contenu
@@ -100,14 +157,15 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 ## Avant de dessiner
 
 - **Support** (document A4, diapo 16:9 ou les deux) : le demander, sauf si le contexte le dit (README,
-  doc du repo). Les deux → deux PNG, `<nom>-a4.png` `{a4, vertical}` et `<nom>-diapo.png` `{diapo, horizontal}`.
+  doc du repo). Les deux → deux PNG, `<nom>-a4.png` et `<nom>-diapo.png`, chacun avec son plan.
 - **Idée pas encore codée** : interview d'abord (skill `grill-me` s'il existe ; sinon questions par
   2-3, du général au détail), puis résumé à valider. « Stop, dessine » l'arrête.
 - **Depuis le code** : lire points d'entrée, appels entre modules, stockage, états.
 - **Aperçu texte à valider** (blocs, liens, type) si le schéma vient du code ou dépasse 8 blocs, sauf
   après une interview validée. « Dessine direct » / « montre-moi d'abord » l'emportent.
 - **Mise à jour** : `render.py <schéma>.png --extract` affiche la source (rien d'autre à lire), puis `--sub`
-  comme ci-dessus : ajouter un bloc = remplacer une ligne par elle-même suivie des nouvelles. Source en
+  comme ci-dessus : ajouter un bloc = remplacer une ligne par elle-même suivie des nouvelles, et lui
+  donner une case du plan. Source en
   Python (`from kit import`, anciens schémas) : pareil, positions calculées à la main ; API :
   `references/format-excalidraw.md`. Garder langue, style et format.
 
@@ -119,8 +177,7 @@ sauf si une analyse est demandée.
 
 ## Si ça coince
 
-- Disposition à reprendre malgré deux essais, ou forme que la description ne permet pas : générateur
-  Python placé à la main, voir `references/charte.md`, `references/format-excalidraw.md` et `examples/`.
+- Forme que la description ne permet pas : générateur Python placé à la main, voir `references/charte.md`, `references/format-excalidraw.md` et `examples/`.
 - Pas de Python → le dire (sous Windows, `python`, `py` ou `uv run python` peuvent exister). Pas de
   navigateur → demander le chemin de Chrome ou Edge, le passer avec `--browser`.
 - `bibliothèque Excalidraw non chargée` → il faut Internet (esm.sh) : relancer en autorisant le réseau.
