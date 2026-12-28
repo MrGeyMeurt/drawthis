@@ -109,6 +109,26 @@ def read_plan(rows, ids):
     return {i: areas[i] for i in ids}
 
 
+def tighten(areas, links):
+    """Blocs étendus sans raison, ramenés à une case : sans aucun lien, la première ; étape d'une boucle de côté
+    (une arrivée, un départ, du même côté), celle qui fait face à son arrivée."""
+    out = dict(areas)
+    for i, a in areas.items():
+        mine = [l for l in links if i in (l.a, l.b)]
+        if not mine:
+            out[i] = (a[0], a[0], a[2], a[2])
+        came, left = [l.a for l in mine if l.b == i], [l.b for l in mine if l.a == i]
+        if len(came) != 1 or len(left) != 1 or came[0] not in areas or left[0] not in areas:
+            continue
+        p, q = areas[came[0]], areas[left[0]]
+        for k, o in ((0, 2), (2, 0)):                # k : sens de l'étirement, o : l'autre
+            faced = max(a[k], p[k]), min(a[k + 1], p[k + 1])
+            if a[k] < a[k + 1] and faced[0] <= faced[1] and (q[k] > faced[1] or q[k + 1] < faced[0]) and \
+                    (max(p[o + 1], q[o + 1]) < a[o] or min(p[o], q[o]) > a[o + 1]):
+                out[i] = (*a[:k], *faced, *a[k + 2:])
+    return out
+
+
 def _overlap(a, b):
     return a[0] <= b[1] and b[0] <= a[1] and a[2] <= b[3] and b[2] <= a[3]
 
@@ -319,7 +339,7 @@ class Plan:
     def __init__(self, items, links, rows, names=(), wide=()):
         self.wide = dict(wide)                       # largeur minimale d'un cadre, pour son nom
         self.items, self.links = {i.id: i for i in items}, links
-        self.areas = read_plan(rows, [i.id for i in items])
+        self.areas = tighten(read_plan(rows, [i.id for i in items]), links)
         self.groups = frames(items, links, self.areas, dict(names))
         self.router = Router(self.areas, self.items, links, self.groups)
         self.router.run()
@@ -496,15 +516,15 @@ class Plan:
                 if h == (axis == 0):                 # la flèche traverse ces écarts
                     lo, hi = sorted((s, e))
                     crossed = [t for t in range(1, n) if lo < 2 * t < hi]
-                    for t in crossed if line % 2 or len(segs) == 1 else ():
+                    for t in crossed if len(crossed) == 1 and (line % 2 or len(segs) == 1) else ():
                         r = min(line // 2, lanes - 1)
                         room = after[t - 1][r] + before[t][r]
                         for g in {l.a, l.b} & set(self.groups):       # la flèche s'arrête au bord du cadre
                             box = self.groups[g][2]
                             room -= (box[2 * axis] == t) * self.depth[g, 0] + (box[2 * axis + 1] == t - 1) * self.depth[g, 1]
                         free[t][r] = max(free[t][r], (48 if dots[t] or dots[t - 1] else REACH) - room)
-                        if l.lw and len(crossed) == 1 and len(segs) == 1:
-                            free[t][r] = max(free[t][r], l.lw + 48 if axis == 0 else l.lh + (34 if room else 38))
+                        if l.lw and len(segs) == 1:
+                            free[t][r] = max(free[t][r], l.lw + 70 if axis == 0 else l.lh + (34 if room else 38))
                 elif line % 2 == 0 and 0 < line // 2 < n and abs(s - e) > 1:      # trait qui longe un couloir, avec son libellé
                     along[line // 2] = max(along[line // 2], 2 * NEAR, min(l.lw * 2 + 44, 180) * (axis == 0 and l.upright and len(segs) > 1))
             for h, line, s, e in {segs[-1], (*segs[0][:2], segs[0][3], segs[0][2])}:       # coude juste avant un bloc : garder la pointe
@@ -520,9 +540,22 @@ class Plan:
             inner[t] = max(NEAR, *(a + f + b for a, f, b in zip(left, free[t], before[t])))
             if along[t]:                             # couloir dégagé sur toute sa longueur
                 inner[t] = max(inner[t], max(left) + along[t] + max(before[t]))
-                lead[t] = max(left) + (inner[t] - max(left) - max(before[t])) / 2
-            else:
-                lead[t] = inner[t] / 2
+        even = [t for t in range(1, n) if not dots[t] and not dots[t - 1]]
+        for t in sorted(even, key=lambda t: -inner[t]):       # écarts proches : le même partout
+            inner[t] = max(inner[u] for u in even if inner[t] <= inner[u] <= max(inner[t] * 1.5, 2 * NEAR))
+        at = {(t, r): i for i, a in self.areas.items() for t in range(a[2 * axis], a[2 * axis + 1] + 1)
+              for r in range(a[2 - 2 * axis], a[3 - 2 * axis] + 1)}
+        tied = {frozenset((l.a, l.b)) for l in self.links}
+        for t, r in sorted(at) * 2:                  # trois pairs à la suite : à égale distance
+            trio = [at.get((t + d, r)) for d in (0, 1, 2)]
+            if len({(self.items[i].kind, self.items[i].group) if i else i for i in trio}) == 1 and len(set(trio)) == 3 and \
+                    not {frozenset(trio[:2]), frozenset(trio[1:])} & tied and max(inner[t + 1:t + 3]) <= REACH:
+                inner[t + 1] = inner[t + 2] = max(inner[t + 1:t + 3])
+        for t in range(1, n):
+            lead[t] = inner[t] / 2
+            if along[t]:
+                left = max(a + b for a, b in zip(after[t - 1], low[t - 1]))
+                lead[t] = left + (inner[t] - left - max(before[t])) / 2
         return max(before[0]), max(a + b for a, b in zip(after[-1], low[-1])), inner, lead
 
     def _boxes(self):
@@ -534,6 +567,13 @@ class Plan:
                 lo, hi = a[2 * axis], a[2 * axis + 1]
                 start, end = self.span[axis][lo][0], self.span[axis][hi][1]
                 if lo < hi and self.router.stretch[i][axis]:
+                    if axis == 0 and self._fills(i):
+                        natural = max(natural, *self.wide_rect[lo:hi + 1])
+                    at = [self.lines[axis][segs[n][1]] for k, segs in self.segs.items() for n, e in ((0, self.links[k].a), (-1, self.links[k].b))
+                          if e == i and segs[n][0] == (axis == 1)] or [(start + end) / 2]            # de sa première à sa dernière flèche
+                    start, end = max(start, min(at) - natural / 2), min(end, max(at) + natural / 2)
+                    start = min(start, end - natural)
+                    end = max(end, start + natural)
                     dims.append(end - start)
                     mid.append((start + end) / 2)
                 else:

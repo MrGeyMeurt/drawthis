@@ -102,12 +102,14 @@ appli  api  file    .
 ```
 
 1. **Un axe.** Chemin principal sur une seule ligne droite : `workflow` en colonne, de haut en bas ;
-   les autres de gauche à droite (demandeurs, services, données, externes).
+   les autres de gauche à droite (demandeurs, services, données, externes). Plus de 8 rangées : les étapes
+   simples du début sur la première rangée, de gauche à droite, puis descendre depuis la dernière.
 2. **Liés = voisins**, sur la même rangée ou la même colonne, sans bloc entre eux : la flèche est
    droite. Chercher la grille où le plus de liens sont droits et où aucun ne se croise.
 3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée), les uns sous les autres.
 4. **Bloc partagé étendu** : son mot répété en face de chacun de ses voisins (`api` ci-dessus, un
-   broker, une base lue par trois services). Les cases répétées forment un rectangle.
+   broker, une base lue par trois services). Les cases répétées forment un rectangle. Un bloc qui n'a
+   qu'un voisin de ce côté garde une seule case.
 5. **Choix** : la suite normale dessous, l'autre issue à droite, sur la même rangée, au plus près de
    l'endroit où elle rejoint le flux. Deux boucles ou plus : de côtés différents.
 6. **Cadre** = rectangle de cases sans aucun étranger dedans ; ce qui est dehors se range sur les bords,
@@ -148,8 +150,11 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - Une décision = un `choix` (« Stock suffisant ? »), jamais un post-it. Une routine réutilisée = un
   seul bloc, plusieurs flèches entrantes.
 - Libellés de lien seulement s'ils apportent quelque chose : oui / non, protocole, rythme, verbe court.
+  Un fait s'écrit une fois : sur la flèche (« après 14 jours ») ou dans le bloc, pas les deux.
+- Une couleur de lien = un sens, le même partout : tous les câbles pareils, l'alimentation dans une autre couleur.
+- Bus d'événements, broker : `service` ; `données` pour ce qui conserve (base, fichiers, file, cache).
 - **La source est publique**, lisible dans le PNG : rien qui soit absent du schéma, ni IP, nom d'hôte,
-  secret ou nom de personne sauf demande. `--no-embed` seulement sur demande.
+  secret ou nom de personne que la demande ne donne pas à montrer. `--no-embed` seulement sur demande.
 - Français par défaut ; anglais si demandé, ou si le `CLAUDE.md` du projet le dit (ne jamais l'y écrire
   soi-même). Excalidraw toujours ; Mermaid seulement sur demande.
 - Dans un repo : `docs/diagrams/<nom-court>.png`, rien d'autre. Hors repo : proposer un emplacement.

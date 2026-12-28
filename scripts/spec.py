@@ -306,6 +306,11 @@ def _dots(kind, nodes, links, plan):
             for row in plan:
                 row.insert(c, row[c] if 0 < c < len(row) and row[c - 1] == row[c] else ".")
         plan[r][c] = dot
+        for x, y in at:                              # bloc étendu : point au milieu de son côté
+            x, y = (c, y) if wx else (x, r)
+            if all(plan[v][u] in (".", dot) for u, v in ([(c, v) for v in range(min(r, y), max(r, y) + 1)] if wx else
+                                                         [(u, r) for u in range(min(c, x), max(c, x) + 1)])):
+                plan[y][x] = dot
         nodes.append({"id": dot, "role": role, "group": (), "attrs": []})
         a, b = (dot, nid) if role == "·start" else (nid, dot)
         links.append({"a": a, "b": b, "dashed": False, "label": None, "attrs": []})
@@ -464,31 +469,20 @@ def _label_spot(pts, w, h, solid, labels, segs, borders, k, near):
     parts = list(zip(pts, pts[1:]))
     longest = max(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in parts)
     for i, ((ax, ay), (bx, by)) in enumerate(parts):
-        size = abs(ax - bx) + abs(ay - by)
-        base = (4 * i if near else 0) + 6 * (1 - size / longest)
-        if ay == by:
-            lo, hi = min(ax, bx), max(ax, bx)
-            tip = 22 if i == len(parts) - 1 else 0     # laisser la pointe de flèche dégagée
-            if tip and bx > ax:
-                hi -= tip
-            elif tip:
-                lo += tip
-            mid, n = (lo + hi - w) / 2, max(0, int((hi - lo - w - 8) / 16))
-            spots = [(base + 8 * (hi - lo < w) + 0.12 * abs(j) + side, mid + 8 * j, y) for j in range(-n, n + 1)
-                     for side, y in ((0, ay - h - 6), (1.5, ay + 8))]
-            cuts = [lo, *sorted(c[0] for c, e in borders if c[0] == e[0] and lo < c[0] < hi and c[1] < ay < e[1]), hi]
-            spots += [(base + side - 0.1, (a + b - w) / 2, y) for a, b in zip(cuts, cuts[1:]) if b - a > w + 12
-                      for side, y in ((0, ay - h - 6), (1.5, ay + 8))]     # centré entre deux bords de cadre
-        else:
-            lo, hi = min(ay, by), max(ay, by)
-            if i == len(parts) - 1 and hi - lo > 50:      # au-dessus de la pointe
-                lo, hi = (lo, hi - 18) if by > ay else (lo + 18, hi)
-            mid, n = (lo + hi - h) / 2, max(0, int((hi - lo - h - 4) / 16))
-            spots = [(base + 0.12 * abs(j) + side, x, mid + 8 * j) for j in range(-n, n + 1)
-                     for side, x in ((0, ax + 15), (0.7, ax - w - 15))]
-            cuts = [lo, *sorted(c[1] for c, e in borders if c[1] == e[1] and lo < c[1] < hi and c[0] < ax < e[0]), hi]
-            spots += [(base + side - 0.1, x, (a + b - h) / 2) for a, b in zip(cuts, cuts[1:]) if b - a > h + 12
-                      for side, x in ((0, ax + 15), (0.7, ax - w - 15))]
+        flat = ay == by
+        lo, hi = sorted((ax, bx) if flat else (ay, by))
+        base = (4 * i if near else 0) + 6 * (1 - (hi - lo) / longest)
+        forward, size, line = bx + by > ax + ay, w if flat else h, ay if flat else ax
+        if i == len(parts) - 1 and flat:             # laisser la pointe de flèche dégagée
+            lo, hi = (lo, hi - 22) if forward else (lo + 22, hi)
+        axis = 0 if flat else 1
+        cuts = [lo, *sorted(c[axis] for c, e in borders if c[axis] == e[axis] and lo < c[axis] < hi and c[1 - axis] < line < e[1 - axis]), hi]
+        best_at = max((q - p, (p + q - size) / 2) for p, q in zip(cuts, cuts[1:]))[1]      # au milieu, hors des bords de cadre
+        if near and hi - lo > size + 100:            # sortie d'une décision : lisible depuis le losange
+            best_at = lo + 30 if forward else hi - 30 - size
+        spots = [(base + 8 * (flat and hi - lo < w) + 0.015 * abs(at - best_at) + side, *((at, to) if flat else (to, at)))
+                 for at in [best_at, *(lo + 4 + 8 * j for j in range(int((hi - lo - size - 8) / 8) + 1))]
+                 for side, to in (((0, line - h - 6), (1.5, line + 8)) if flat else ((0, line + 15), (0.7, line - w - 15)))]
         for cost, x, y in spots:
             box = (x, y, x + w, y + h)
             for s in solid:

@@ -179,6 +179,24 @@ class Placement(unittest.TestCase):
                    "plan {\nq a\nb .\nr z\n}")
         self.assertEqual(4, sum(e["endArrowhead"] == "arrow" for e in self.arrows))      # une seule pointe sur « Livré ? »
 
+    def test_pairs_a_egale_distance(self):
+        """Trois sources l'une sous l'autre : mêmes écarts, même si une flèche verticale passe à côté."""
+        b = self.boxes("architecture T\nclient a = A\nclient b = B\nclient c = C\nservice x = X\nservice y = Y\nservice z = Z\n"
+                       "a > x\nx > y\nb > y\nplan {\na x\nb y\nc z\n}")
+        self.assertAlmostEqual(b["B"][1] - b["A"][3], b["C"][1] - b["B"][3], delta=1)
+
+    def test_etape_d_une_boucle_non_etiree(self):
+        """Une étape de boucle répétée sur deux rangées garde la taille d'un bloc ordinaire."""
+        b = self.boxes("workflow T\nétape p = Proposition\nchoix c = Accepte ?\nétape r = Révision\nfin f = Signé\n"
+                       "p > c\nc > f : oui\nc > r : négocie\nr > p\nplan {\np r\nc r\nf .\n}")
+        self.assertAlmostEqual(b["Révision"][3] - b["Révision"][1], b["Proposition"][3] - b["Proposition"][1], delta=1)
+
+    def test_bloc_etire_de_sa_premiere_a_sa_derniere_fleche(self):
+        """Un bloc partagé ne dépasse pas les flèches qu'il reçoit."""
+        b = self.boxes("architecture T\nservice s = S\nclient a = A\nclient b = B\nclient c = C\nclient d = D\n"
+                       "a > s\nb > s\nplan {\na s .\nb s .\nc s d\n}")
+        self.assertLess(b["S"][3], b["C"][3])
+
     def test_chaque_decision_garde_son_libelle(self):
         """Trois décisions vers la même fin : un tronc, mais « non » écrit à la sortie de chacune."""
         self.boxes("workflow T\nchoix a = Un ?\nchoix b = Deux ?\nchoix c = Trois ?\nfin x = Refus {rouge}\nfin y = Accord\n"
