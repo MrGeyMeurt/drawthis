@@ -225,6 +225,18 @@ class Placement(unittest.TestCase):
         self.assertEqual(spec._wrap("SFTP · sous-compte", 10), "SFTP\nsous-compte")
         self.assertEqual(spec._wrap("SFTP · clé", 30), "SFTP · clé")
 
+    def test_detour_plutot_qu_un_croisement(self):
+        """« w > r » fait le tour par le bord libre au lieu de couper « h > q »."""
+        self.boxes("workflow T\nchoix c = C ?\nchoix b = B ?\nétape s = S\nchoix p = P ?\nétape h = H\nétape q = Q\nétape w = W\nfin r = R\n"
+                   "c > r : oui\nc > b : non\nb > s : oui\ns > r\nb > p : non\np > h : oui\nh > q\nq ~> r : plus tard\np > w : non\nw > r\n"
+                   "plan {\nc . . r\nb s . .\np h q .\nw . . .\n}")
+
+    def test_fin_repetee_dans_le_plan_ne_bloque_pas_les_fleches(self):
+        """Une ellipse n'est jamais étirée : seul le milieu de ses cases est occupé."""
+        self.boxes("workflow T\nchoix a = A ?\nchoix b = B ?\nchoix c = C ?\nfin r = R\na > r : oui\na > b : non\nb > r : oui\nb > c : non\nc > r : oui\n"
+                   "plan {\na r\nb r\nc r\n}")
+        self.assertEqual(sorted(len(e["points"]) for e in self.arrows), [2, 2, 2, 3, 3])      # b > r droit, les deux autres un seul coude
+
     def test_libelles_face_a_face_separes(self):
         """« envoie » à droite d'une flèche, « nouvelle photo » à gauche de la suivante : pas une seule phrase."""
         self.boxes("architecture T\nservice s = API\nexterne m = Mail\nia v = Vision\ns > m : envoie\ns > v : nouvelle photo\n"

@@ -131,11 +131,16 @@ def read_plan(rows, ids):
     return {i: areas[i] for i in ids}
 
 
-def tighten(areas, links):
-    """Blocs étendus sans raison, ramenés à une case : sans aucun lien, la première ; étape d'une boucle de côté
-    (une arrivée, un départ, du même côté), celle qui fait face à son arrivée."""
+def tighten(areas, links, pointy=()):
+    """Blocs étendus sans raison, réduits : losange ou ellipse, au milieu de ses cases ; bloc sans aucun lien, à la
+    première ; étape d'une boucle de côté (une arrivée, un départ, du même côté), à celle qui fait face à son arrivée."""
     out = dict(areas)
     for i, a in areas.items():
+        if i in pointy:                              # losange, ellipse : jamais étirés, seul le milieu est occupé
+            for k in (0, 2):
+                cut = (a[k + 1] - a[k]) // 2
+                a = (*a[:k], a[k] + cut, a[k + 1] - cut, *a[k + 2:])
+            out[i] = a
         mine = [l for l in links if i in (l.a, l.b)]
         if not mine:
             out[i] = (a[0], a[0], a[2], a[2])
@@ -334,7 +339,7 @@ class Router:
                 c = cost + (0.25 if shared else 0.5) + (0 if d2 == d else 1.1)
                 for j, taken in others.items():      # tout droit à travers un autre : croisement ; même couloir : recouvrement
                     if not (trunk and self.trunk.get(j) == key):
-                        c += 0.8 if taken & {d2, (d + 2) % 4} else 2.6 if d2 == d and len(taken) == 2 and max(taken) - min(taken) == 2 else 0.4
+                        c += 0.8 if taken & {d2, (d + 2) % 4} else 6 if d2 == d and len(taken) == 2 and max(taken) - min(taken) == 2 else 0.4
                 if (q, d2) in goals:
                     heapq.heappush(heap, (c + goals[q, d2], next(n), None, d2, path + (q,)))
                 if blocked(q):
@@ -376,7 +381,7 @@ class Plan:
     def __init__(self, items, links, rows, names=(), wide=()):
         self.wide = dict(wide)                       # largeur minimale d'un cadre, pour son nom
         self.items, self.links = {i.id: i for i in items}, links
-        self.areas = tighten(read_plan(rows, [i.id for i in items]), links)
+        self.areas = tighten(read_plan(rows, [i.id for i in items]), links, {i.id for i in items if i.pointy})
         even_heights([i for i in items if i.kind != "note"], self.areas)
         self.groups = frames(items, links, self.areas, dict(names))
         self.router = Router(self.areas, self.items, links, self.groups)
