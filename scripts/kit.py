@@ -182,10 +182,10 @@ class Diagram:
             self.text(sub, cx, top + th + 3, SUBT, SUB, group=g)
 
     @staticmethod
-    def size_for(title, sub=None, shape="rect"):
+    def size_for(title, sub=None, shape="rect", min_w=MIN_W):
         """Taille (w, h) qu'aurait un bloc pour ce texte."""
         tw = max(text_width(title, TITLE), text_width(sub, SUBT) if sub else 0)
-        w = max(MIN_W, tw + 2 * PAD_X)
+        w = max(min_w, tw + 2 * PAD_X)
         h = 2 * PAD_Y + text_height(title, TITLE) + (3 + text_height(sub, SUBT) if sub else 0)
         h = max(56, h)
         if shape == "diamond":
@@ -197,10 +197,10 @@ class Diagram:
         return round(w), round(h)
 
     # ---------------------------------------------------------------- blocs
-    def block(self, title, sub, color, cx, cy, shape="rect", dashed=False, w=None, h=None) -> Node:
+    def block(self, title, sub, color, cx, cy, shape="rect", dashed=False, w=None, h=None, min_w=MIN_W) -> Node:
         """Bloc centré sur (cx, cy). shape : rect | ellipse | diamond | cylinder. `title` peut contenir \\n.
         Préfixer le titre par « ✦ » pour une étape réalisée par un modèle IA."""
-        aw, ah = self.size_for(title, sub, shape)
+        aw, ah = self.size_for(title, sub, shape, min_w)
         w, h = max(w or 0, aw), max(h or 0, ah)
         x, y = cx - w / 2, cy - h / 2
         bg, st = COLORS[color]
@@ -226,10 +226,11 @@ class Diagram:
         return Node(el["id"], shape, x, y, w, h)
 
     def container(self, label, nodes=None, box=None, pad=30, head=44, color=FRAME, mono=False,
-                  label_pos="top-left") -> Node:
+                  label_pos="top-left", fill="transparent") -> Node:
         """Cadre en pointillés autour de `nodes` (marges auto) ou de `box`=(x, y, w, h).
         mono=True : nom en chasse fixe (type Structure).
-        label_pos : coin du nom, top-left | top-right | bottom-left | bottom-right."""
+        label_pos : coin du nom, top-left | top-right | bottom-left | bottom-right.
+        fill : teinte de fond ; le cadre doit alors être dessiné avant ses blocs."""
         if label_pos not in CORNERS:
             raise ValueError(f"label_pos inconnu : {label_pos} (choix : {', '.join(CORNERS)})")
         sx, sy = CORNERS[label_pos]
@@ -243,7 +244,7 @@ class Diagram:
             box = (x0, y0, x1 - x0, y1 - y0)
         x, y, w, h = box
         el = self._el("rectangle", x, y, w, h, strokeColor=color, strokeStyle="dashed", strokeWidth=1,
-                      roundness={"type": 3})
+                      backgroundColor=fill, roundness={"type": 3})
         self.text(label, x + 16 if sx < 0 else x + w - 16 - lw, y + 12 if sy < 0 else y + h - 12 - text_height(label, SUBT),
                   SUBT, color, align="left", mono=mono)
         return Node(el["id"], "container", x, y, w, h)
@@ -354,6 +355,8 @@ class Diagram:
     @staticmethod
     def _path(s):
         """Points de passage d'une flèche, d'un bout à l'autre."""
+        if s.get("path"):      # tracé imposé (layout.py)
+            return s["path"]
         pts, via = [], [tuple(p) for p in s["via"]]
         for end, node, side in (("a", s["a"], s["sides"][0]), ("b", s["b"], s["sides"][1])):
             if isinstance(node, Node):
@@ -460,8 +463,8 @@ class Diagram:
             nodes.append(self.block(name, None, (colors or ["blanc"] * len(names))[i], cx, y + 28, w=w))
         return nodes
 
-    def actor(self, name, cx, y=140) -> Node:
-        """Acteur humain en bonhomme (tête, corps, bras, jambes) + nom dessous. Retourne un Node de 56 de haut."""
+    def actor(self, name, cx, y=140, sub=None) -> Node:
+        """Acteur humain en bonhomme (tête, corps, bras, jambes) + nom et sous-titre dessous."""
         g = self._id("g")
         self._el("ellipse", cx - 8, y, 16, 16, strokeColor=INK, groupIds=[g], roundness={"type": 2})
         for (x1, y1, x2, y2) in ((cx, y + 16, cx, y + 34), (cx - 12, y + 22, cx + 12, y + 22),
@@ -469,7 +472,9 @@ class Diagram:
             self._el("line", x1, y1, x2 - x1, y2 - y1, points=[[0, 0], [x2 - x1, y2 - y1]], strokeColor=INK,
                      groupIds=[g])
         self.text(name, cx, y + 52, SUBT, INK, group=g)
-        return Node(g, "actor", cx - 30, y, 60, 72)
+        if sub:
+            self.text(sub, cx, y + 72, SMALL, SUB, group=g)
+        return Node(g, "actor", cx - 30, y, 60, 72 + (text_height(sub, SMALL) if sub else 0))
 
     def lifelines(self, nodes, bottom):
         for n in nodes:
@@ -488,13 +493,14 @@ class Diagram:
         """Barre d'activation (rectangle étroit blanc) sur la ligne de vie de n."""
         self._el("rectangle", n.cx - 7, y1, 14, y2 - y1, backgroundColor="#ffffff", strokeColor=INK)
 
-    def frame(self, kind, cond, first: Node, last: Node, y1, y2, margin=40):
+    def frame(self, kind, cond, first: Node, last: Node, y1, y2, margin=40, lead=0):
         """Cadre loop / alt / opt autour des lignes de vie de `first` à `last`, entre y1 et y2.
         L'onglet et la condition sont placés AVANT la première ligne de vie (jamais dessus) :
-        laisser assez de place à gauche de `first`."""
+        laisser assez de place à gauche de `first`. margin, lead : débord à droite de `last`, à gauche de `first`
+        (plus grand pour un cadre qui en contient un autre)."""
         tw = text_width(kind, SMALL) + 20
         cw = text_width(f"[{cond}]", SMALL) + 12 if cond else 0
-        x = first.cx - tw - cw - 16
+        x = first.cx - max(tw + cw + 16, lead)
         w = last.cx + margin - x
         self._el("rectangle", x, y1, w, y2 - y1, strokeColor=FRAME, strokeStyle="dashed", strokeWidth=1,
                  roundness={"type": 3})
@@ -512,7 +518,7 @@ class Diagram:
 
     # ---------------------------------------------------------------- légende et sortie
     def legend(self, items, gap=60):
-        """items : (couleur, libellé) pour une case, ou ("ligne", couleur_lien, pointillé:bool, libellé).
+        """items : (couleur, libellé) pour une case, (couleur, libellé, True) en pointillés, ou ("ligne", couleur_lien, pointillé:bool, libellé).
         Placée 60 px sous le contenu et centrée sur lui, espacée selon la largeur réelle des libellés."""
         self._legend = (items, gap)
 
@@ -531,9 +537,10 @@ class Diagram:
                          strokeStyle="dashed" if dashed else "solid", content=False)
                 t = self.text(lab, x + 38, y + 2, SUBT, SUB, align="left", content=False)
             else:
-                col, lab = it
+                col, lab, dashed = (*it, False)[:3]
                 bg, st = COLORS[col]
-                self._el("rectangle", x, y, 24, 24, backgroundColor=bg, strokeColor=st, content=False)
+                self._el("rectangle", x, y, 24, 24, backgroundColor=bg, strokeColor=st, content=False,
+                         **({"strokeStyle": "dashed"} if dashed else {}))
                 t = self.text(lab, x + 34, y + 2, SUBT, SUB, align="left", content=False)
             x = t["x"] + t["width"] + 40
         dx = (x0 + x1) / 2 - (x - 40) / 2
@@ -578,21 +585,25 @@ class Diagram:
         y = getattr(self, "_legend_bottom", y1) + (24 if hasattr(self, "_legend_bottom") else 40)
         self.text(s, x1 - text_width(s, SMALL), y, SMALL, FRAME, align="left", content=False)
 
-    def save(self, path=None):
-        """Écrit la scène. Sans chemin : là où render.py l'attend (variable DRAWTHIS_SCENE),
-        sinon <nom du script>.excalidraw à côté du générateur."""
+    def scene(self) -> dict:
+        """Route les flèches, place légende et cartouche, et renvoie la scène Excalidraw."""
         self._route()
         self._place_legend()
         self._place_header()
+        return {"type": "excalidraw", "version": 2, "source": "skill-drawthis",
+                "x-diagram": {"style": self.style, "lang": self.lang, "title": self.title},
+                "elements": self.els, "appState": {"viewBackgroundColor": "#ffffff", "gridSize": 20},
+                "files": {}}
+
+    def save(self, path=None):
+        """Écrit la scène. Sans chemin : là où render.py l'attend (variable DRAWTHIS_SCENE),
+        sinon <nom du script>.excalidraw à côté du générateur."""
+        data = self.scene()
         if path is None:
             path = os.environ.get("DRAWTHIS_SCENE") or Path(sys.argv[0]).resolve().with_suffix(".excalidraw")
         p = Path(path)
         if p.suffix != ".excalidraw":
             p = p.with_name(p.name + ".excalidraw")
         p.parent.mkdir(parents=True, exist_ok=True)
-        data = {"type": "excalidraw", "version": 2, "source": "skill-drawthis",
-                "x-diagram": {"style": self.style, "lang": self.lang, "title": self.title},
-                "elements": self.els, "appState": {"viewBackgroundColor": "#ffffff", "gridSize": 20},
-                "files": {}}
         p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         return p

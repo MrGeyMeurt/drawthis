@@ -1,6 +1,7 @@
 # Format Excalidraw : ce qu'il faut savoir
 
-On ne rédige **pas** le JSON à la main : on écrit un petit générateur Python qui utilise
+Pour les cas que la description texte de `SKILL.md` ne couvre pas (placement à la main), et pour les
+anciens schémas. On ne rédige **pas** le JSON à la main : on écrit un petit générateur Python qui utilise
 `scripts/kit.py` (voir `examples/*.gen.py`) et on le passe à `render.py`, qui le lance avec le kit
 dans son chemin d'import. Ce fichier explique ce que le kit fait à ta place, pour
 corriger un fichier existant ou comprendre un avertissement de `render.py --check`.
@@ -24,7 +25,7 @@ d.text(s, x, y, taille, couleur, align="center"|"left", mono=False)   # x = cent
 # structure
 z = d.zone(titre, couleur, ["feuille", ("feuille haute", 100), "…"], cx, haut, w=None)   # empiler : haut = z.bottom + 18
 # séquence
-d.actor(nom, cx) ; ps = d.participants([...], x0=, gap=, colors=[...])
+d.actor(nom, cx, sub=) ; ps = d.participants([...], x0=, gap=, colors=[...])
 d.lifelines([...], y_bas) ; d.message(a, b, y, libellé, reply=False, dx=0)
 d.activation(p, y1, y2) ; d.frame("loop", "condition", premier, dernier, y1, y2) ; d.separator(x, y, w, cond)
 d.legend([("bleu", "étape"), ("ligne", "bleu", True, "boucle")])   # centrée sous le contenu

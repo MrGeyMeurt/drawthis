@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -12,6 +13,7 @@ os.environ["DRAWTHIS_CACHE"] = str(ROOT / "tests" / "absent")   # largeurs livr�
 import json  # noqa: E402
 
 from kit import Diagram  # noqa: E402
+import render  # noqa: E402
 from render import load_scene, validate  # noqa: E402
 
 
@@ -81,6 +83,31 @@ class Exemples(unittest.TestCase):
         for f in sorted((ROOT / "examples").glob("*.gen.py")):
             with self.subTest(f.name):
                 self.assertEqual(validate(load_scene(f)[0]), ([], []))
+
+
+class Remplacement(unittest.TestCase):
+    def test_sub_modifie_la_source_du_png(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "s.png"
+            blank = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\0IEND\xaeB`\x82"
+            png.write_bytes(render.png_add_text(blank, {render.GEN_KEY: "workflow T\nétape a = Avant\nfin b = B\na > b\nplan {\na\nb\n}"}))
+            _, src = load_scene(png, [("étape a = Avant", "étape a = Après\nétape c = C"), ("a > b", "a > c > b"), ("a\nb", "a\nc\nb")])
+            self.assertEqual(src, "workflow T\nétape a = Après\nétape c = C\nfin b = B\na > c > b\nplan {\na\nc\nb\n}")
+            with self.assertRaises(SystemExit):
+                load_scene(png, [("absent", "x")])
+
+
+class Profils(unittest.TestCase):
+    def test_rendus_simultanes_ne_partagent_pas_de_profil(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(render, "cache_dir", lambda: Path(tmp)):
+            a, lock_a = render.take_profile()
+            b, lock_b = render.take_profile()
+            self.assertNotEqual(a, b)
+            lock_a.close()                       # rendu terminé : son profil resservira
+            c, lock_c = render.take_profile()
+            self.assertEqual(a, c)
+            lock_b.close()
+            lock_c.close()
 
 
 if __name__ == "__main__":
