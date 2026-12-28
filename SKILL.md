@@ -110,7 +110,7 @@ appli  api  file    .
 3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée), les uns sous les autres.
 4. **Bloc partagé étendu** : son mot répété en face de chacun de ses voisins (`api` ci-dessus, un
    broker, une base lue par trois services). Les cases répétées forment un rectangle. Un bloc qui n'a
-   qu'un voisin de ce côté garde une seule case. Une file qui mène à un cadre se répète tout entière
+   qu'un voisin de ce côté garde une seule case ; un `choix`, un `début`, une `fin` aussi, toujours. Une file qui mène à un cadre se répète tout entière
    sur les mêmes rangées (`switch carte`, `switch carte`) : ses blocs gardent leur hauteur.
 5. **Choix** : la suite normale dessous, l'autre issue à droite, sur la même rangée, au plus près de
    l'endroit où elle rejoint le flux. Deux boucles ou plus : de côtés différents.
@@ -137,7 +137,10 @@ base ~> api : lignes                   matrice Outillage : actuel → cible
 api ~> u : JSON                        retiré Suivi = Tableur | à la main
 ```
 
-Séquence : liens dans l'ordre, `~>` = réponse, blocs `loop` / `opt` / `alt cond {` avec `sinon cond`.
+Séquence : liens dans l'ordre, `~>` = réponse, blocs `loop` / `opt` / `alt cond {` avec `sinon cond` ; `a > a : …` =
+étape interne ; `note id > a = texte`, à sa place dans l'ordre, se pose à côté de `a`.
+Matrice : `colonnes = Avant > Après` renomme les deux colonnes (sinon « Aujourd'hui », « Cible »).
+Séquence, structure, matrice : `note id = texte` se pose sous le schéma (un total, une réserve) ; ni `{attributs}`, ni plan.
 Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées par ` ; `, `texte …` entre deux cadres.
 
 ## Contenu

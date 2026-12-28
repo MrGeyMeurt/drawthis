@@ -25,7 +25,7 @@ d.text(s, x, y, taille, couleur, align="center"|"left", mono=False)   # x = cent
 # structure
 z = d.zone(titre, couleur, ["feuille", ("feuille haute", 100), "…"], cx, haut, w=None)   # empiler : haut = z.bottom + 18
 # séquence
-d.actor(nom, cx) ; ps = d.participants([...], x0=, gap=, colors=[...])
+d.actor(nom, cx, sub=) ; ps = d.participants([...], x0=, gap=, colors=[...])
 d.lifelines([...], y_bas) ; d.message(a, b, y, libellé, reply=False, dx=0)
 d.activation(p, y1, y2) ; d.frame("loop", "condition", premier, dernier, y1, y2) ; d.separator(x, y, w, cond)
 d.legend([("bleu", "étape"), ("ligne", "bleu", True, "boucle")])   # centrée sous le contenu

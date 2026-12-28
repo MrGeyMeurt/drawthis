@@ -422,6 +422,56 @@ class Sequence(unittest.TestCase):
         self.assertEqual(render.validate(data), ([], []))
 
 
+    def test_cadres_imbriques_decales(self):
+        """Un cadre déborde de ceux qu'il contient, des deux côtés, et du texte de son dernier participant."""
+        data = scene("séquence T\nacteur u = U\ncomposant a = A\nstockage b = B\nu > a : x\nloop x {\na > b : lit\n"
+                     "alt une condition nettement plus longue {\na > b : écrit\nsinon une autre condition, encore plus longue que la première\nb > b : vérifie toutes les contraintes\n}\n}")
+        inner, outer = sorted((e for e in data["elements"] if e["type"] == "rectangle" and e["strokeStyle"] == "dashed"), key=lambda e: e["width"])
+        self.assertGreaterEqual(inner["x"] - outer["x"], 10)
+        self.assertGreaterEqual(outer["x"] + outer["width"] - inner["x"] - inner["width"], 10)
+        t = next(e for e in data["elements"] if e.get("text") == "vérifie toutes les contraintes")
+        self.assertLess(t["x"] + t["width"], inner["x"] + inner["width"])
+        self.assertEqual(render.validate(data), ([], []))
+
+    def test_activation_continue_a_travers_un_alt(self):
+        data = scene("séquence T\nacteur u = U\ncomposant a = A\nstockage b = B\nu > a : x\na > b : lit\nalt vide {\na > b : crée\nsinon rempli\n"
+                     "a > b : écrit\n}\na ~> u : fini")
+        bar, = [e for e in data["elements"] if e["type"] == "rectangle" and e["width"] == 14]
+        ys = [e["y"] for e in data["elements"] if e["type"] == "arrow"]
+        self.assertTrue(bar["y"] <= min(ys) and max(ys) <= bar["y"] + bar["height"])
+
+    def test_post_it_a_cote_de_sa_ligne_de_vie(self):
+        data = scene("séquence T\ncomposant a = A\ncomposant b = B\na > b : un\nnote n > a = ici\nb > a : deux")
+        t = next(e for e in data["elements"] if e.get("text") == "ici")
+        one, two = [e["y"] for e in data["elements"] if e["type"] == "arrow"]
+        a, b = [e["x"] for e in data["elements"] if e["type"] == "line"]
+        self.assertTrue(one < t["y"] < two and a < t["x"] and t["x"] + t["width"] < b)
+
+
+class RienIgnore(unittest.TestCase):
+    """Ce qui est écrit est dessiné, ou refusé avec sa ligne : jamais avalé en silence."""
+    def test_tout_est_dessine(self):
+        for text in ("séquence Titre\nsous-titre = contexte\nacteur u = Usager | mobile\ncomposant a = API | en Go\nstockage b = Base | SQLite\n"
+                     "légende violet = données\nu > a : appelle\nnote n > a = rappel\nloop tours {\na > a : calcule\na > b : lit\n}\nnote m = réserve",
+                     "matrice Titre\nsous-titre = contexte\ncolonnes = Avant > Après\nlégende jaune = changé\nmodifié Doc = README | épars > Site | en ligne\n"
+                     "note n = total",
+                     "structure Titre\nsous-titre = contexte\ncolonne Gauche\ncadre boîte {\nzone gris Socle = feuille ; autre\n}\ntexte entre deux\nnote n = total"):
+            words = re.findall(r"\w{3,}", re.sub(r"(?m)^(séquence|matrice|structure|sous-titre =|acteur \w|composant \w|stockage \w|légende \w+ =|colonnes =|colonne|"
+                                                 r"modifié|cadre|zone gris|texte|note)", "", text))
+            drawn = " ".join(texts(scene(text)))
+            self.assertEqual([w for w in words if w not in drawn], [], text.split()[0])
+            self.assertEqual(render.validate(scene(text)), ([], []))
+
+    def test_le_reste_est_refuse(self):
+        seq, mat, st = "séquence T\nacteur u = U\ncomposant a = A\nu > a : x\n", "matrice T\ngardé A = b\n", "structure T\nzone A = b\n"
+        for text in (seq + "cadre c = C {\n}", seq + "service s = S {rouge}", seq + "u > a : y {bleu}", seq + "colonnes = a > b", seq + "légende rouge = x",
+                     mat + "service s = S", mat + "a > b", mat + "cadre c {\n}", mat + "colonnes = seule", mat + "légende rouge = x", mat + "gardé C = d {rouge}",
+                     mat + "note n > A = x", st + "service s = S", st + "a > b", st + "légende bleu = x", st + "zone B = c {bleu}",
+                     WORKFLOW + "\nnote n = x {rouge}", WORKFLOW + "\ncolonnes = a > b"):
+            with self.assertRaises(spec.SpecError, msg=text):
+                spec.build(text)
+
+
 class Structure(unittest.TestCase):
     def test_matrice(self):
         data = scene("matrice T\nretiré Suivi = Tableur\ngardé Tests = Manuels | avant release")

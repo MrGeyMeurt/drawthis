@@ -54,6 +54,9 @@ ALIAS = {"declencheur": "debut", "start": "debut", "step": "etape", "decision": 
          "new": "nouveau", "removed": "retire", "composant": "service", "frame": "cadre", "group": "cadre",
          "cycle-de-vie": "cycle", "matrix": "matrice", "lifecycle": "cycle", "actor": "acteur", "ai": "ia"}
 ATTRS = {*COLORS, *LINKS, "prevu", "planned", "pointille", "dashed", "rect", "ellipse", "cylinder", "diamond"}
+PLAIN = {"note", "legende", "legend", "sous-titre", "subtitle"}      # lignes sans attribut
+NO_BLOCK = {"structure": "une structure n'a ni bloc ni lien : « cadre Nom { », « zone couleur Nom = feuille ; … », « colonne Titre », « texte … »",
+            "matrice": "une matrice n'a ni bloc ni lien : « gardé / modifié / nouveau / retiré Nom = actuel | détail > cible | détail »"}
 ORDER = ["gris", "bleu", "jaune", "violet", "blanc", "vert", "rouge"]
 TINT = ("#f8f9fa", "#ffffff")       # fond des cadres, selon le niveau
 
@@ -128,8 +131,9 @@ def parse(text):
             if word == "plan" and kind in GRAPHS:
                 stack.append("plan")
                 continue
-            if word != "cadre":
-                fail(n, "un bloc ouvrant s'écrit « cadre Nom { »" + (" ou « loop/opt/alt condition { »" if kind == "sequence" else ""))
+            if word != "cadre" or kind in ("sequence", "matrice"):
+                fail(n, {"sequence": "dans une séquence, un bloc ouvrant s'écrit « loop condition { », « opt … { » ou « alt … { »",
+                         "matrice": "une matrice n'a pas de cadre"}.get(kind, "un bloc ouvrant s'écrit « cadre Nom { »"))
             gid, eq, name = rest.partition("=")
             gid, name = (gid.strip(), name.strip()) if eq else (rest.strip(), rest.strip())
             if gid in ids:
@@ -142,6 +146,8 @@ def parse(text):
         line, attrs = _attrs(line)
         word, _, rest = line.partition(" ")
         w = key(word)
+        if attrs and (kind not in GRAPHS or w in PLAIN):
+            fail(n, f"« {{{', '.join(attrs)}}} » sans effet ici : à retirer, ou à écrire dans le texte")
         if kind == "structure" and w in ("zone", "colonne", "texte"):
             if w == "zone":
                 left, eq, items = rest.partition("=")
@@ -169,17 +175,26 @@ def parse(text):
                 continue
             if w == "colonnes" or w == "columns":
                 doc["cols"] = [c.strip() for c in right.split(">")]
+                if kind != "matrice" or len(doc["cols"]) != 2:
+                    fail(n, "« colonnes = Avant > Après » : deux noms, dans une matrice seulement")
                 continue
             if w == "legende" or w == "legend":
+                if kind == "structure":
+                    fail(n, "une structure n'a pas de légende : le nom de chaque zone est écrit dessus")
                 doc["legend"][" ".join(words[1:])] = right.strip()
                 continue
             if w == "note":
                 nid, _, target = (x.strip() for x in left.strip()[len(words[0]):].partition(">"))
                 if not nid or nid in ids:
                     fail(n, "un post-it s'écrit « note id = texte » ou « note id > bloc = texte », avec un id libre")
+                if target and kind in ("structure", "matrice"):
+                    fail(n, "ici, un post-it s'écrit « note id = texte » : il se place sous le schéma")
                 ids[nid] = "note"
                 doc["notes"].append((nid, target or None, right.strip().replace("\\n", "\n")))
+                doc["body"].append(("note", *doc["notes"][-1][1:]))
                 continue
+            if kind in ("structure", "matrice"):
+                fail(n, NO_BLOCK[kind])
             role = "acteur" if w == "acteur" else w
             if role not in ROLES and role != "acteur":
                 fail(n, f"rôle inconnu « {words[0]} » (rôles : {', '.join(ROLES)})")
@@ -195,6 +210,8 @@ def parse(text):
             continue
         if ">" not in line and " -- " not in line:
             fail(n, f"ligne non comprise : « {line[:50]} »")
+        if kind in ("structure", "matrice"):
+            fail(n, NO_BLOCK[kind])
         path, _, label = line.partition(" : ")
         parts = re.split(r"\s*(~>|>|\s--\s)\s*", path.strip())
         ends = [[x.strip() for x in p.split(",")] for p in parts[::2]]
@@ -214,6 +231,24 @@ def parse(text):
         if target is not None and target not in ids:
             raise SpecError(f"note : « {target} » n'est pas déclaré")
     return doc
+
+
+def _notes(d, notes, x, y, right=False):
+    """Post-it sans place dans le dessin : côte à côte dessous, à partir de x (ou jusqu'à x)."""
+    ws = [text_width(t, SUBT) + 32 for t in notes]
+    x -= (sum(ws) + 24 * (len(ws) - 1)) * right
+    for t, w in zip(notes, ws):
+        d.note(t, x, y)
+        x += w + 24
+
+
+def _names(doc, items):
+    """Légende d'une séquence ou d'une matrice : [(clé, élément)], avec les noms donnés par la description."""
+    custom = {key(k): v for k, v in doc["legend"].items()}
+    lost = [k for k in custom if k not in [c for c, _ in items]]
+    if lost:
+        raise SpecError(f"légende : rien en « {lost[0]} » ici (possible : {', '.join(c for c, _ in items)})")
+    return [(*i[:-1], custom.get(c, i[-1])) for c, i in items]
 
 
 # ================================================================== outils communs
@@ -513,11 +548,12 @@ def _sequence(doc):
     if len(names) < 2:
         raise SpecError("une séquence demande au moins deux participants")
     idx = {n: i for i, n in enumerate(names)}
-    rows, y, open_, frames = [], 214, [], []
+    rows, y, open_, frames, memos = [], 214, [], [], []
+    gap = [0] * (len(names) + 1)                     # gap[i] : écart minimal entre les lignes de vie i-1 et i
     for b in doc["body"]:                            # hauteur de chaque message
         if b[0] == "open":
             y += 18
-            open_.append({"kind": b[1], "cond": b[2], "y1": y, "who": set(), "seps": []})
+            open_.append({"kind": b[1], "cond": b[2], "y1": y, "who": set(), "seps": [], "over": {}, "kids": []})
             y += 26
         elif b[0] == "else" and open_:
             open_[-1]["seps"].append((y + 20, b[1]))
@@ -530,6 +566,7 @@ def _sequence(doc):
             frames.append(f)
             if open_:
                 open_[-1]["who"] |= f["who"]
+                open_[-1]["kids"].append(f)
         elif b[0] == "link":
             l = b[1]
             lines = (l["label"] or "").count("\\n") + 1
@@ -539,32 +576,48 @@ def _sequence(doc):
                 y += 24
             for f in open_[-1:]:
                 f["who"] |= {idx[l["a"]], idx[l["b"]]}
-    gap = [0] * (len(names) + 1)                     # gap[i] : écart minimal entre les lignes de vie i-1 et i
+                if l["a"] == l["b"]:
+                    f["over"][idx[l["a"]]] = max(f["over"].get(idx[l["a"]], 0), 49 + text_width((l["label"] or "").replace("\\n", "\n"), SUBT))
+        elif b[0] == "note" and b[1]:                # post-it à droite de sa ligne de vie, à ce moment
+            i, w = idx[b[1]], text_width(b[2], SUBT) + 32
+            memos.append((b[2], i, y + 24))
+            y += 24 + text_height(b[2], SUBT) + 28
+            gap[min(i + 1, len(names))] = max(gap[min(i + 1, len(names))], w + 50)
+            for f in open_[-1:]:
+                f["who"].add(i)
+                f["over"][i] = max(f["over"].get(i, 0), w + 23)
     for l, _ in rows:
         a, b = sorted((idx[l["a"]], idx[l["b"]]))
         w = text_width((l["label"] or "").replace("\\n", "\n"), SUBT)
         gap[min(a + 1, len(names))] = max(gap[min(a + 1, len(names))], w + (78 if l["a"] == l["b"] else 58))
-    for f in frames:
-        i = min(f["who"], default=0)
-        f["w"] = text_width(f["kind"], SMALL) + (text_width(f"[{f['cond']}]", SMALL) + 12 if f["cond"] else 0) + 36
-        gap[i] = max(gap[i], f["w"] + 34)
-    box = max([Diagram.size_for(n["title"])[0] for n in doc["nodes"] if n["role"] != "acteur"], default=160)
-    half = [30 if n["role"] == "acteur" else box / 2 for n in doc["nodes"]]
+    for f in frames:                                 # du plus petit au plus grand : un cadre déborde de ceux qu'il contient
+        i, j = min(f["who"], default=0), max(f["who"], default=0)
+        f["lead"] = max([text_width(f["kind"], SMALL) + (text_width(f"[{f['cond']}]", SMALL) + 12 if f["cond"] else 0) + 36] +
+                        [text_width(f"[{cond}]", SMALL) + 28 for _, cond in f["seps"]] +
+                        [k["lead"] + 14 for k in f["kids"] if min(k["who"], default=0) == i])
+        f["tail"] = max([40, f["over"].get(j, 0) + 14] + [k["tail"] + 14 for k in f["kids"] if max(k["who"], default=0) == j])
+        gap[i] = max(gap[i], f["lead"] + 34)
+        gap[j + 1] = max(gap[j + 1], f["tail"] + 24)
+    subs = [n["sub"] and _wrap(n["sub"], 24) for n in doc["nodes"]]
+    sizes = [Diagram.size_for(n["title"], s) for n, s in zip(doc["nodes"], subs) if n["role"] != "acteur"]
+    box, high = max([w for w, _ in sizes], default=160), max([h for _, h in sizes], default=56)
+    half = [max(30, text_width(n["title"], SUBT) / 2, text_width(s, SMALL) / 2 if s else 0) if n["role"] == "acteur" else box / 2
+            for n, s in zip(doc["nodes"], subs)]
     xs = [0]
     for i in range(1, len(names)):
         xs.append(xs[-1] + max(gap[i], half[i - 1] + half[i] + 48))
     people = []
-    for n, x in zip(doc["nodes"], xs):
+    for n, x, sub in zip(doc["nodes"], xs, subs):
         if n["role"] == "acteur":
-            people.append(d.actor(n["title"], x, 120))
+            people.append(d.actor(n["title"], x, 120 - (text_height(sub, SMALL) if sub else 0), sub))
         else:
             color = {"donnees": "violet", "stockage": "violet", "debut": "gris", "service": "blanc", "externe": "blanc"}.get(n["role"], "blanc")
-            people.append(d.block(n["title"], None, color, x, 156, w=box))
+            people.append(d.block(n["title"], sub, color, x, 184 - high / 2, w=box, h=high))
             n["color"] = color
     bottom = y + 40
     d.lifelines(people, bottom)
     bars = _activations([(idx[l["a"]], idx[l["b"]], l["dashed"], yy) for l, yy in rows], [n["role"] for n in doc["nodes"]],
-                        [y for f in frames if f["seps"] for y in [sy for sy, _ in f["seps"]] + [f["y2"]]])
+                        [(f["y1"], y) for f in frames if f["seps"] for y in [sy for sy, _ in f["seps"]] + [f["y2"]]])
     for i, y1, y2 in bars:
         d.activation(people[i], y1 - 14, y2 + 14)
 
@@ -573,7 +626,7 @@ def _sequence(doc):
     for f in frames:
         if f["who"]:
             i, j = min(f["who"]), max(f["who"])
-            f["node"] = d.frame(f["kind"], f["cond"], people[i], people[j], f["y1"], f["y2"])
+            f["node"] = d.frame(f["kind"], f["cond"], people[i], people[j], f["y1"], f["y2"], margin=f["tail"], lead=f["lead"])
             for sy, cond in f["seps"]:
                 d.separator(f["node"].left, sy, f["node"].w)
                 if cond:
@@ -593,6 +646,9 @@ def _sequence(doc):
         d.arrow((x1, yy), (x2, yy), dashed=l["dashed"], spread=False)
         if label:
             d.text(label, min(x1, x2) + 16, yy - 6 - text_height(label, SUBT), SUBT, col, align="left")
+    for text, i, top in memos:
+        d.note(text, xs[i] + edge(i, top) + 16, top)
+    _notes(d, [text for _, target, text in doc["notes"] if not target], xs[0] - half[0], bottom + 32)
     en = d.lang == "en"
     items, seen = [], set()
     for n in doc["nodes"]:
@@ -600,17 +656,17 @@ def _sequence(doc):
         if c and c not in seen:
             seen.add(c)
             fr = {"blanc": "composant", "violet": "stockage", "gris": "déclencheur"}[c]
-            items.append((c, {"composant": "component", "stockage": "storage", "déclencheur": "trigger"}[fr] if en else fr))
+            items.append((c, (c, {"composant": "component", "stockage": "storage", "déclencheur": "trigger"}[fr] if en else fr)))
     if any(l["dashed"] for l, _ in rows):
-        items += [("ligne", "noir", False, "call" if en else "appel"), ("ligne", "noir", True, "reply" if en else "réponse")]
-    if len(items) > 1:
-        d.legend(items)
+        items += [(">noir", ("ligne", "noir", False, "call" if en else "appel")), ("~noir", ("ligne", "noir", True, "reply" if en else "réponse"))]
+    if len(items) > 1 or doc["legend"]:
+        d.legend(_names(doc, items))
     return d
 
 
 def _activations(msgs, roles, breaks=()):
     """Barres d'activation : du premier appel reçu au dernier échange qui en découle, s'il y a au moins
-    deux messages envoyés. `breaks` : hauteurs (branche d'un alt) qu'une barre ne franchit pas."""
+    deux messages envoyés. `breaks` : (haut d'un alt, fin d'une branche) qu'une barre née dans l'alt ne franchit pas."""
     bars = []
     for p, role in enumerate(roles):
         if role in ("acteur", "stockage", "donnees"):
@@ -625,9 +681,9 @@ def _activations(msgs, roles, breaks=()):
             sent += a == p
             after = mine[i + 1] if i + 1 < len(mine) else None
             if not after or after[1] == p and after[0] != p and (not after[2] or b == p and reply) \
-                    or b == p and reply and after[0] != p or any(y < k < after[3] for k in breaks):
+                    or b == p and reply and after[0] != p or any(top < start and y < k < after[3] for top, k in breaks):
                 if sent > 1:
-                    bars.append((p, start, y))
+                    bars.append((p, start, y + 14 * (a == b)))      # jusqu'au bout d'une boucle sur soi-même
                 start = None
     return bars
 
@@ -654,7 +710,7 @@ def _structure(doc):
             parsed.append(b)
     texts = [i[0] if isinstance(i, tuple) else i for b in parsed if b[0] == "zone" for i in b[3]]
     width = max([360] + [text_width(t, SUBT, MONO) + 88 for t in texts] + [text_width(b[1], TITLE) + 88 for b in parsed if b[0] == "zone"])
-    x, top, y, open_ = 0, 80, 80, []
+    x, top, y, low, open_ = 0, 80, 80, 0, []
     first = True
     for b in parsed:
         if b[0] == "colonne":
@@ -681,7 +737,9 @@ def _structure(doc):
         elif b[0] == "texte":
             d.text(b[1], x, y - 14, SMALL, FRAME, mono=True)
             y += 24
+        low = max(low, y)
         first = False
+    _notes(d, [t for *_, t in doc["notes"]], -width / 2, low + 8)
     return d
 
 
@@ -709,8 +767,9 @@ def _matrix(doc):
         b = d.block(*tgt, color, xb, cy, w=w, h=76, dashed=st == "retire")
         d.arrow(a, b, color="gris", dashed=st == "retire")
     used = [s for s in STATUS if any(c[0] == s for c in cells)]
-    d.legend([("gris", heads[0].lower())] + [(STATUS[s][0], STATUS[s][2 if en else 1] + (" (dashed)" if en else " (pointillés)") * (s == "retire"))
-                                             for s in used])
+    d.legend(_names(doc, [("gris", ("gris", heads[0].lower()))] + [
+        (STATUS[s][0], (STATUS[s][0], STATUS[s][2 if en else 1] + (" (dashed)" if en else " (pointillés)") * (s == "retire"))) for s in used]))
+    _notes(d, [t for *_, t in doc["notes"]], xb + w / 2, 220 + len(cells) * 112 - 42, right=True)
     return d
 
 

@@ -463,8 +463,8 @@ class Diagram:
             nodes.append(self.block(name, None, (colors or ["blanc"] * len(names))[i], cx, y + 28, w=w))
         return nodes
 
-    def actor(self, name, cx, y=140) -> Node:
-        """Acteur humain en bonhomme (tête, corps, bras, jambes) + nom dessous. Retourne un Node de 56 de haut."""
+    def actor(self, name, cx, y=140, sub=None) -> Node:
+        """Acteur humain en bonhomme (tête, corps, bras, jambes) + nom et sous-titre dessous."""
         g = self._id("g")
         self._el("ellipse", cx - 8, y, 16, 16, strokeColor=INK, groupIds=[g], roundness={"type": 2})
         for (x1, y1, x2, y2) in ((cx, y + 16, cx, y + 34), (cx - 12, y + 22, cx + 12, y + 22),
@@ -472,7 +472,9 @@ class Diagram:
             self._el("line", x1, y1, x2 - x1, y2 - y1, points=[[0, 0], [x2 - x1, y2 - y1]], strokeColor=INK,
                      groupIds=[g])
         self.text(name, cx, y + 52, SUBT, INK, group=g)
-        return Node(g, "actor", cx - 30, y, 60, 72)
+        if sub:
+            self.text(sub, cx, y + 72, SMALL, SUB, group=g)
+        return Node(g, "actor", cx - 30, y, 60, 72 + (text_height(sub, SMALL) if sub else 0))
 
     def lifelines(self, nodes, bottom):
         for n in nodes:
@@ -491,13 +493,14 @@ class Diagram:
         """Barre d'activation (rectangle étroit blanc) sur la ligne de vie de n."""
         self._el("rectangle", n.cx - 7, y1, 14, y2 - y1, backgroundColor="#ffffff", strokeColor=INK)
 
-    def frame(self, kind, cond, first: Node, last: Node, y1, y2, margin=40):
+    def frame(self, kind, cond, first: Node, last: Node, y1, y2, margin=40, lead=0):
         """Cadre loop / alt / opt autour des lignes de vie de `first` à `last`, entre y1 et y2.
         L'onglet et la condition sont placés AVANT la première ligne de vie (jamais dessus) :
-        laisser assez de place à gauche de `first`."""
+        laisser assez de place à gauche de `first`. margin, lead : débord à droite de `last`, à gauche de `first`
+        (plus grand pour un cadre qui en contient un autre)."""
         tw = text_width(kind, SMALL) + 20
         cw = text_width(f"[{cond}]", SMALL) + 12 if cond else 0
-        x = first.cx - tw - cw - 16
+        x = first.cx - max(tw + cw + 16, lead)
         w = last.cx + margin - x
         self._el("rectangle", x, y1, w, y2 - y1, strokeColor=FRAME, strokeStyle="dashed", strokeWidth=1,
                  roundness={"type": 3})
