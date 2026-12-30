@@ -1,6 +1,6 @@
 {
   "name": "drawthis",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Générateur de schémas .png au rendu dessiné à la main (workflow, archi, cycle de vie, infra, séquence, matrice, structure). Sans installation : Python + le navigateur déjà présent.",
   "author": {
     "name": "MrGeyMeurt"

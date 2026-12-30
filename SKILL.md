@@ -119,7 +119,8 @@ appli  api  file    .
    en face du bloc auquel il est lié.
 7. **Compact** : 3 à 6 colonnes en largeur, pas de rangée pour un seul bloc isolé s'il tient ailleurs,
    grands trous à combler. Sans liens (inventaire) : grille pleine, dans l'ordre de lecture.
-8. Support : A4 debout → 2 ou 3 colonnes ; diapo → plus large que haut.
+8. Support : A4 debout → 2 ou 3 colonnes ; diapo → plus large que haut ; README → 4 colonnes au plus, 2:1 ou
+   plus large, même un `workflow` : de gauche à droite, replié sur une 2ᵉ rangée s'il est long.
 
 Les points de début et de fin d'un `cycle` s'ajoutent seuls, hors du plan.
 
@@ -170,8 +171,10 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 
 ## Avant de dessiner
 
-- **Support** (document A4, diapo 16:9 ou les deux) : le demander, sauf si le contexte le dit (README,
-  doc du repo). Les deux → deux PNG, `<nom>-a4.png` et `<nom>-diapo.png`, chacun avec son plan.
+- **Support** (README, document A4, diapo 16:9) : le demander, sauf si le contexte le dit (README,
+  doc du repo). README → `{sans titre, sans date}` ; trop grand pour ce format → vue d'ensemble dans le
+  README, schéma détaillé à part, en lien. A4 et diapo → deux PNG, `<nom>-a4.png` et `<nom>-diapo.png`,
+  chacun avec son plan.
 - **Idée pas encore codée** : interview d'abord (skill `grill-me` s'il existe ; sinon questions par
   2-3, du général au détail), puis résumé à valider. « Stop, dessine » l'arrête.
 - **Depuis le code** : lire points d'entrée, appels entre modules, stockage, états.
