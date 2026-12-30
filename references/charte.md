@@ -12,6 +12,8 @@ couleurs : ce fichier dit **quoi choisir**. `render.py --check` signale les coul
   la légende. La couleur ne porte jamais seule le sens : forme, pointillés ou « ✦ » la doublent.
 - **Sens de lecture** : workflow, cycle de vie long et structure → haut en bas ; architecture, infra, cycle de
   vie court, matrice → gauche à droite. « En paysage » / « à la verticale » sur demande.
+  Dans un README : toujours en paysage, 4 colonnes au plus, 2:1 ou plus large (GitHub affiche l'image sur
+  toute la largeur : un schéma vertical oblige à scroller).
 - **Cartouche** par défaut : titre 28 centré au-dessus du contenu, sous-titre facultatif 16 gris
   juste en dessous, et « Mis à jour le 3 déc. 2026 » (en : « Updated Dec 3, 2026 »)
   14 gris clair en pied de page, en bas à droite.
