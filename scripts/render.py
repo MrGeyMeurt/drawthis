@@ -59,6 +59,8 @@ PALETTE_BG = {"#e9ecef", "#ffffff", "#a5d8ff", "#ffec99", "#b2f2bb", "#d0bfff", 
 PALETTE_STROKE = {"#868e96", "#1e1e1e", "#1971c2", "#f08c00", "#2f9e44", "#6741d9", "#e03131", "#fab005",
                   "#495057", "#e8590c", "#ffffff", "transparent"}
 SHAPES = {"rectangle", "ellipse", "diamond"}
+UNSANDBOX = ("relancer soi-même la commande hors sandbox (dangerouslyDisableSandbox: true, l'utilisateur valide), "
+             "sans la lui faire taper ni modifier ses réglages.")
 KNOWN_TYPES = SHAPES | {"text", "arrow", "line", "freedraw", "image", "frame"}
 MAX_NODES = 15
 SAME = 0.02         # écart perçu (kit far) sous lequel deux fonds se confondent, jugé à l'œil
@@ -181,7 +183,8 @@ def validate(data, padding=40):
         if size < least:
             most = " × ".join(f"{SUBT * t / least:.0f}" for t in (width, height) if t < math.inf)
             warnings.append(f"{support} : texte affiché à {size} {unit}, {least} au moins ; le schéma fait {w:.0f} × {h:.0f}, "
-                            f"viser {most}{' de large' * (height == math.inf)} au plus")
+                            f"viser {most}{' de large' * (height == math.inf)} au plus. Resserrer le plan"
+                            + ", puis {sans légende}" * (support == "diapo" and height / h < width / w) + ", sinon vue d'ensemble + détail")
     groups = {}
     for e in els:
         for g in e.get("groupIds") or []:
@@ -313,8 +316,8 @@ def find_browser(explicit=None):
     for c in cands:
         if c and Path(c).exists():
             return c
-    die("aucun navigateur Chrome/Edge/Chromium trouvé. Installe-en un, ou passe --browser CHEMIN "
-        "(variable DRAWTHIS_BROWSER pour le retenir).")
+    die("aucun navigateur Chrome/Edge/Chromium trouvé. En installer un, ou demander à l'utilisateur le chemin du sien et le "
+        "passer avec --browser CHEMIN (variable DRAWTHIS_BROWSER pour le retenir).")
 
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
@@ -433,8 +436,7 @@ class Browser:
         try:
             self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
         except OSError as e:
-            die(f"serveur local impossible ({e}). Le sandbox de Claude Code bloque les ports locaux : "
-                "relancer la commande hors sandbox.")
+            die(f"serveur local impossible ({e}). Le sandbox de Claude Code bloque les ports locaux : {UNSANDBOX}")
         self.srv.handle_error = lambda *a: None      # connexion coupée à l'arrêt du navigateur
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.profile, self.lock = take_profile()
@@ -466,7 +468,7 @@ class Browser:
             err = self.close()
         if not ok:
             tail = "\n".join(l for l in err.splitlines()[-8:] if l.strip())
-            die(f"le navigateur n'a rien renvoyé en {self.wait} s.\n{tail}")
+            die(f"le navigateur n'a rien renvoyé en {self.wait} s. Si le sandbox de Claude Code est actif : {UNSANDBOX}\n{tail}")
         msg = self.result.get("error")
         if msg and not any(n in msg for n in NOISE):
             if "esm.sh" in msg or "dynamically imported module" in msg:
@@ -568,7 +570,9 @@ def main():
         dest = a.out or Path(tempfile.gettempdir()) / "drawthis" / (a.input.stem + source_suffix(meta[GEN_KEY]))
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(meta[GEN_KEY], encoding="utf-8")
-        print(f"{dest}\n\n{meta[GEN_KEY].strip()}")
+        hint = "" if spec.is_spec(meta[GEN_KEY]) else ("\nSource en Python (ancien schéma) : se corrige aussi avec --sub, positions calculées "
+                                                       "à la main ; fonctions dans references/format-excalidraw.md")
+        print(f"{dest}{hint}\n\n{meta[GEN_KEY].strip()}")
         return
 
     t0 = time.time()

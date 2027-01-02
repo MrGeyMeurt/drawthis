@@ -49,7 +49,7 @@ Une ligne par lien : `a > b : libellé` ; `a, b > c` et `a > b > c` sont permis 
 lien). Un lien se lit « a libellé b » : `worker > file : consomme`, pas l'inverse. Un appareil commandé reçoit
 la flèche (`broker > pompe`), un capteur l'envoie (`sonde > broker`). `~>` = pointillés,
 `a -- b` = trait sans flèche (câble).
-Boucles, points de début et de fin, légende : automatiques.
+Boucles, légende, points de début et de fin d'un `cycle` (hors du plan) : automatiques.
 
 | Type | Rôles | Pour montrer |
 |---|---|---|
@@ -61,6 +61,10 @@ Boucles, points de début et de fin, légende : automatiques.
 | `structure` | `zone` | de quoi c'est fait |
 | `matrice` | `gardé` `modifié` `nouveau` `retiré` | actuel → cible |
 
+**Aucun type ne répond à la question** (hiérarchie, planning, modèle de données, carte mentale, maquette) : ne pas forcer
+dans `architecture`. Le dire en une ligne, proposer le type le plus proche, un tableau ou un Mermaid, et attendre la
+réponse. « Dessine direct » → le type le plus proche, et le dire à la livraison.
+
 - Cadre (zone, machine, lieu), 2 niveaux au plus : `cadre srv = Serveur · Debian {` … `}` ; un lien peut viser un cadre.
 - Attributs de bloc : `{prévu}` (pointillés), `{vert chiffré}` (badge de statut : couleur + texte),
   `{vert}` (couleur du bloc). Plusieurs : `{prévu, jaune à confirmer}`. Couleurs de bloc : gris, bleu, vert,
@@ -70,18 +74,17 @@ Boucles, points de début et de fin, légende : automatiques.
 - Nom en légende, si celui déduit ne convient pas : `légende vert = libre` (bloc), `légende >bleu = câble`
   (trait plein), `légende ~orange = sauvegarde` (pointillés).
 - `note id = texte` ou `note id > bloc = texte` : post-it, pour un fait hors du flux ; à placer dans le plan. `sous-titre = …` : contexte, jamais une date.
-- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{sans légende}` (sur demande, et sans ligne `légende …`), `{date 19 déc. 2026}` ;
-  support : `{diapo}`, `{a4}` ou `{readme}`, le script vérifie alors la taille du texte affiché.
+- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{sans légende}` (sur demande), `{date 19 déc. 2026}` ;
+  support : voir « Avant de dessiner ».
 - Charte du projet, si elle est déjà connue (demande, `CLAUDE.md`, fichier déjà lu) ; ne la chercher que si on la
   demande. Ligne `palette bleu=#3b5bdb violet=#0b7285`, pour `bleu`, `violet`, `vert`, `gris`, `orange` ; couleur
   principale sur `bleu` (sur `violet` dans une `infra` ou une `séquence`). Pas de palette pour un thème par défaut
-  (Tailwind, shadcn) ni pour un schéma qui couvre plusieurs apps. `ATTENTION : couleurs trop proches` → retirer de la
-  ligne la couleur indiquée.
+  (Tailwind, shadcn) ni pour un schéma qui couvre plusieurs apps.
 
 ## Composer le plan
 
 Obligatoire pour `workflow`, `architecture`, `infra` et `cycle` : une grille, un mot = un bloc, `.` = case
-vide. C'est elle qui fait un beau schéma. Exemple, pour une architecture :
+vide. Exemple :
 
 ```
 architecture Suivi de colis
@@ -112,24 +115,18 @@ appli  api  file    .
    la première rangée, de gauche à droite, puis descendre depuis la dernière.
 2. **Liés = voisins**, sur la même rangée ou la même colonne, sans bloc entre eux : la flèche est
    droite. Chercher la grille où le plus de liens sont droits et où aucun ne se croise.
-3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée), les uns sous les autres.
+3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée) ; les
+   externes sur la rangée du dessous plutôt qu'en 5e colonne.
 4. **Bloc partagé étendu** : son mot répété en face de chacun de ses voisins (`api` ci-dessus, un
    broker, une base lue par trois services). Les cases répétées forment un rectangle. Un bloc qui n'a
-   qu'un voisin de ce côté garde une seule case ; un `choix`, un `début`, une `fin` aussi, toujours. Une file qui mène à un cadre se répète tout entière
+   qu'un voisin de ce côté garde une seule case ; un `choix`, un `début`, une `fin`, toujours. Une file qui mène à un cadre se répète tout entière
    sur les mêmes rangées (`switch carte`, `switch carte`) : ses blocs gardent leur hauteur.
 5. **Choix** : la suite normale dans le sens de lecture, l'autre issue sur le côté (dessous ; à droite en vertical), au
    plus près de l'endroit où elle rejoint le flux. Deux boucles ou plus : de côtés différents.
 6. **Cadre** = rectangle de cases sans aucun étranger dedans ; ce qui est dehors se range sur les bords,
    en face du bloc auquel il est lié.
-7. **Compact** : environ deux fois plus large que haut, pour se lire en plein écran ; pas de rangée pour un seul bloc
+7. **Compact** : environ deux fois plus large que haut ; pas de rangée pour un seul bloc
    isolé s'il tient ailleurs, grands trous à combler. Sans liens (inventaire) : grille pleine, dans l'ordre de lecture.
-8. Support connu : A4 → en vertical, 2 ou 3 colonnes. README → 4 colonnes au plus, 2:1 ou plus large, libellés d'un
-   ou deux mots. Diapo → 4 colonnes et 3 rangées au plus (à 5 colonnes, le texte est trop petit), mêmes libellés ;
-   au-delà de 8 blocs, réunir d'abord ceux qui ont le même voisin (`Site, appli`, `Sorties | e-mails, PDF, agenda`). Si
-   `ATTENTION` dit le texte trop petit : resserrer le plan, puis, sur une diapo trop haute, `{sans légende}` ; sinon vue
-   d'ensemble + détail. Un libellé raccourci doit rester juste.
-
-Les points de début et de fin d'un `cycle` s'ajoutent seuls, hors du plan.
 
 ## Autres types
 
@@ -164,7 +161,8 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - Une décision = un `choix` (« Stock suffisant ? »), jamais un post-it. Une routine réutilisée = un
   seul bloc, plusieurs flèches entrantes.
 - Libellés de lien seulement s'ils apportent quelque chose : oui / non, rythme, protocole, ou ce qui passe en
-  2 à 4 mots (« envoie l'audio », plus clair que « HTTP »). Dans un `cycle`, chaque transition dit son déclencheur.
+  2 à 4 mots (« envoie l'audio », plus clair que « HTTP ») ; d'un même service, sur toutes les flèches ou aucune.
+  Dans un `cycle`, chaque transition dit son déclencheur.
   Un fait s'écrit une fois : sur la flèche (« après 14 jours ») ou dans le bloc, pas les deux.
 - Une couleur de lien = un sens, le même partout : tous les câbles pareils, l'alimentation dans une autre couleur.
 - Bus d'événements, broker : `service` ; `données` pour ce qui conserve (base, fichiers, file, cache).
@@ -173,15 +171,17 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - Langue du schéma, la première qui répond : celle demandée ; celle que fixe le `CLAUDE.md` du projet (ne
   jamais l'y écrire soi-même) ; celle du document qui reçoit le schéma ; celle du README du projet ; sinon
   français. La langue de la conversation ne compte pas. En anglais : tous les textes, et l'option `{en}`.
-- Excalidraw toujours ; Mermaid seulement sur demande.
 - Dans un repo : `docs/diagrams/<nom-court>.png`, rien d'autre. Hors repo : proposer un emplacement.
 
 ## Avant de dessiner
 
 - **Format** : ne pas le demander, ne pas en parler. Rien de précisé → schéma complet, en largeur, sans support. La
-  demande dit où il va → s'y adapter : dans un README → `{readme, sans titre, sans date}` ; trop grand → vue
-  d'ensemble dans le README, schéma détaillé à part, en lien. Diapo, présentation → `{diapo, sans titre, sans date}`.
-  Document A4, à imprimer → `{a4}`. Deux endroits → deux PNG, `<nom>-a4.png` et `<nom>-diapo.png`, chacun avec son plan.
+  demande dit où il va → s'y adapter, avec des libellés d'un ou deux mots, mais justes :
+  - README : `{readme, sans titre, sans date}`, 4 colonnes au plus, 2:1 ou plus large ; trop grand → vue d'ensemble dans
+    le README, schéma détaillé à part, en lien.
+  - Diapo : `{diapo, sans titre, sans date}`, 4 colonnes et 3 rangées au plus ; au-delà de 8 blocs, réunir d'abord ceux
+    qui ont le même voisin (`Site, appli`, `Sorties | e-mails, PDF, agenda`).
+  - À imprimer : `{a4}`, en vertical, 2 ou 3 colonnes. Deux endroits → `<nom>-a4.png` et `<nom>-diapo.png`, chacun son plan.
 - **Idée pas encore codée** : interview d'abord (skill `grill-me` s'il existe ; sinon questions par
   2-3, du général au détail), puis résumé à valider. « Stop, dessine » l'arrête.
 - **Depuis le code** : lire points d'entrée, appels entre modules, stockage, états.
@@ -189,9 +189,7 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
   après une interview validée. « Dessine direct » / « montre-moi d'abord » l'emportent.
 - **Mise à jour** : `render.py <schéma>.png --extract` affiche la source (rien d'autre à lire), puis `--sub`
   comme ci-dessus : ajouter un bloc = remplacer une ligne par elle-même suivie des nouvelles, et lui
-  donner une case du plan. Source en
-  Python (`from kit import`, anciens schémas) : pareil, positions calculées à la main ; API :
-  `references/format-excalidraw.md`. Garder langue, style et format, sans ajouter ni support ni palette.
+  donner une case du plan. Garder langue, style et format, sans ajouter ni support ni palette.
 
 ## Livrer
 
@@ -202,10 +200,6 @@ est demandée.
 
 ## Si ça coince
 
-- Forme que la description ne permet pas : générateur Python placé à la main, voir `references/charte.md`, `references/format-excalidraw.md` et `examples/`.
-- Pas de Python → le dire (sous Windows, `python`, `py` ou `uv run python` peuvent exister). Pas de
-  navigateur → demander le chemin de Chrome ou Edge, le passer avec `--browser`.
-- `bibliothèque Excalidraw non chargée` → il faut Internet (esm.sh) : relancer en autorisant le réseau.
-- `serveur local impossible`, ou autre blocage du sandbox de Claude Code (macOS, Linux) → relancer
-  soi-même hors sandbox (`dangerouslyDisableSandbox: true`, l'utilisateur valide), sans lui faire
-  taper la commande ni modifier ses réglages.
+- Un de ces types, mais une forme que la description ne permet pas : générateur Python placé à la main, voir `references/charte.md`, `references/format-excalidraw.md` et `examples/`.
+- Pas de Python → le dire (sous Windows, `python`, `py` ou `uv run python` peuvent exister).
+- Toute autre erreur : suivre le message du script.

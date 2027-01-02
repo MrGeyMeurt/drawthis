@@ -257,13 +257,13 @@ class Support(unittest.TestCase):
     def test_diapo_en_colonne_signalee_repliee_acceptee(self):
         w = self.warn("diapo, sans titre, sans date", "alarme .", "pause  .", "recup  .", ".      fini")
         self.assertEqual(len(w), 1, w)
-        self.assertRegex(w[0], r"^diapo : texte affiché à \d+ px, 22 au moins ; le schéma fait \d+ × \d+, viser 1280 × 625 au plus$")
+        self.assertRegex(w[0], r"^diapo : texte affiché à \d+ px, 22 au moins ; le schéma fait \d+ × \d+, viser 1280 × 625 au plus\. Resserrer le plan, puis \{sans légende\}, sinon vue d'ensemble \+ détail$")
         self.assertEqual(self.warn("diapo, sans titre, sans date", "alarme pause recup", ".      fini  ."), [])
 
     def test_a4_et_readme(self):
         column, row = ("alarme .", "pause  fini", "recup  ."), ("alarme . pause . recup", ".  fini .  . .")
         self.assertEqual(self.warn("a4", *column) + self.warn("readme", *column) + self.warn("readme", *row), [])
-        self.assertIn("viser 1102 × 1600 au plus", self.warn("a4", *row, padding=100)[0])
+        self.assertIn("viser 1102 × 1600 au plus. Resserrer le plan, sinon", self.warn("a4", *row, padding=100)[0])
 
     def test_maximum_annonce_accepte(self):
         """Taille arrondie : un schéma à la taille conseillée passe, 10 % plus large non."""
@@ -273,6 +273,7 @@ class Support(unittest.TestCase):
         for support, w, h in (("diapo", 1280, 625), ("a4", 1102, 1600), ("readme", 1328, 5000)):
             self.assertEqual(box(support, w, h), [])
             self.assertIn(f"viser {w}", box(support, w * 1.1, h)[0])
+            self.assertNotIn("légende", box(support, w * 1.1, h)[0])      # trop large : la légende n'y est pour rien
 
     def test_marges_comprises(self):
         row = "alarme pause recup fini",

@@ -22,7 +22,7 @@ USUAL = {"angle": 0, "fillStyle": "solid", "opacity": 100, "roughness": 1, "stro
          "strokeColor": "#1e1e1e", "backgroundColor": "transparent", "isDeleted": False, "locked": False, "fontFamily": 5,
          "verticalAlign": "top", "lineHeight": 1.25, "autoResize": True, "startArrowhead": None, "endArrowhead": "arrow"}
 DATE = ("Mis à jour le ", "Updated ")
-MAX_SECONDS, MAX_SKILL = 1, 15_000
+MAX_SECONDS, MAX_SKILL = 1, 13_500
 
 
 def rounded(v):
