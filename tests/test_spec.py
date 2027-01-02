@@ -413,6 +413,26 @@ class Placement(unittest.TestCase):
                    "plan {\na r\nb r\nc r\n}")
         self.assertEqual(sorted(len(e["points"]) for e in self.arrows), [2, 2, 2, 3, 3])      # b > r droit, les deux autres un seul coude
 
+    def test_libelle_vertical_dans_son_cadre(self):
+        """Cadre étroit : élargi pour le libellé d'une flèche verticale, sans élargir ses blocs."""
+        seul = "architecture T\ncadre s = S {\nservice a = API\ndonnées b = Base\n}\na > b : %s\nplan {\na\nb\n}"
+        retour = seul.replace("\nplan", "\nb > a : %s\nplan")
+        imbrique = ("architecture T\ncadre s = S {\nservice x = X\ncadre i = I {\nservice a = API\ndonnées b = Base\n}\n}\nexterne y = Y\n"
+                    "a > b : %s\nx > a\na > y\nplan {\nx a y\n. b .\n}")
+        gauche = imbrique.replace("x a y\n. b .", "a x y\nb . .")
+        for label in ("lit", "consomme", "lit et écrit", "envoie l'audio", "lit les commandes", "synchronisation"):
+            for text in (seul, retour, imbrique, gauche):
+                with self.subTest(label, text=text):
+                    data = scene(text.replace("%s", label))
+                    self.assertEqual(render.validate(data), ([], []))
+                    frames = [e for e in data["elements"] if e["type"] == "rectangle" and e["strokeStyle"] == "dashed"]
+                    for t in (e for e in data["elements"] if e["type"] == "text" and e["text"].replace("\n", " ") == label):
+                        for f in frames:                 # dedans, à 4 px du bord au moins
+                            self.assertGreaterEqual(t["x"] - f["x"], 4)
+                            self.assertGreaterEqual(f["x"] + f["width"] - t["x"] - t["width"], 4)
+                    api = next(e for e in data["elements"] if e["type"] == "rectangle" and e["groupIds"])
+                    self.assertEqual(api["width"], spec.MIN_W)
+
     def test_libelles_face_a_face_separes(self):
         """« envoie » à droite d'une flèche, « nouvelle photo » à gauche de la suivante : pas une seule phrase."""
         self.boxes("architecture T\nservice s = API\nexterne m = Mail\nia v = Vision\ns > m : envoie\ns > v : nouvelle photo\n"
