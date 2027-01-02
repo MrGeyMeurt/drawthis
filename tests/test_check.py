@@ -138,6 +138,46 @@ class Support(unittest.TestCase):
             Diagram("T", support="A4")
 
 
+class Remedes(unittest.TestCase):
+    """SKILL.md renvoie aux messages du script : chacun dit quoi faire."""
+
+    def test_pas_de_navigateur(self):
+        with mock.patch.dict(os.environ), mock.patch.object(render.shutil, "which", lambda n: None), \
+                mock.patch.object(render.Path, "exists", lambda p: False):
+            os.environ.pop("DRAWTHIS_BROWSER", None)
+            with self.assertRaisesRegex(SystemExit, "demander à l'utilisateur.*--browser"):
+                render.find_browser()
+
+    def test_bloque_par_le_sandbox(self):
+        with mock.patch.object(render, "ThreadingHTTPServer", side_effect=OSError("interdit")):
+            with self.assertRaisesRegex(SystemExit, "serveur local.*dangerouslyDisableSandbox"):
+                render.Browser("navigateur", 0)
+        muet = render.Browser.__new__(render.Browser)
+        muet.wait, muet.ready, muet.done, muet.result = 0, mock.Mock(), mock.Mock(**{"wait.return_value": False}), {}
+        with mock.patch.object(render.Browser, "_launch"), mock.patch.object(render.Browser, "close", return_value="sortie"):
+            with self.assertRaisesRegex(SystemExit, "(?s)rien renvoyé.*dangerouslyDisableSandbox.*sortie"):
+                muet.render({})
+
+    def test_pas_d_internet(self):
+        muet = render.Browser.__new__(render.Browser)
+        muet.wait, muet.ready, muet.done, muet.result = 0, mock.Mock(), mock.Mock(**{"wait.return_value": True}), {"error": "esm.sh injoignable"}
+        with mock.patch.object(render.Browser, "close", return_value=""):
+            with self.assertRaisesRegex(SystemExit, "autoriser l'accès réseau"):
+                muet.render({})
+
+    def test_source_python_expliquee(self):
+        png = (ROOT / "docs" / "diagrams" / "exemple-architecture.png").read_bytes()
+        for source, explained in (("from kit import Diagram\nd = Diagram('T')", True), ("workflow T\nétape a = A", False)):
+            with tempfile.TemporaryDirectory() as tmp:
+                f = Path(tmp) / "s.png"
+                f.write_bytes(render.png_add_text(png, {render.GEN_KEY: source}))
+                with mock.patch.object(sys, "argv", ["render.py", str(f), "--extract", "--out", str(Path(tmp) / "s.txt")]), \
+                        contextlib.redirect_stdout(io.StringIO()) as out:
+                    render.main()
+                self.assertEqual("references/format-excalidraw.md" in out.getvalue(), explained)
+                self.assertIn(source, out.getvalue())
+
+
 class Profils(unittest.TestCase):
     def test_rendus_simultanes_ne_partagent_pas_de_profil(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(render, "cache_dir", lambda: Path(tmp)):
