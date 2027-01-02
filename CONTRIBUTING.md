@@ -13,8 +13,9 @@ version publiée : `/plugin marketplace remove drawthis`, puis les deux commande
 ## Publier une version
 
 Les utilisateurs ne reçoivent une mise à jour que si `version` change dans
-`.claude-plugin/plugin.json`. À chaque release : incrémenter `version` (semver), fusionner, puis
-taguer `vX.Y.Z` et créer la release GitHub.
+`.claude-plugin/plugin.json`. À chaque release : incrémenter `version` (semver), refaire les schémas
+du README (`render.py` sur chaque PNG de `docs/diagrams/`, avec `--sub` si le contenu a changé),
+fusionner, puis taguer `vX.Y.Z` et créer la release GitHub.
 
 ## Compatibilité
 
