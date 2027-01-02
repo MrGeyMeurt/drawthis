@@ -35,10 +35,26 @@ comptés depuis le bord des blocs, bloc partagé étiré juste assez pour garder
 croisements. Un schéma mal composé se corrige dans le plan ; un défaut qui revient sur plusieurs plans,
 dans `layout.py`.
 
+## Ajouter un type de schéma
+
+Les types sont une liste fermée, et c'est voulu : moins Claude a de choix, plus il va vite et plus les schémas se
+ressemblent. `SKILL.md` est relu à chaque schéma : un type de plus ralentit tous les autres et donne une occasion de plus
+de choisir le mauvais.
+
+1. **Attendre deux cas réels** mal servis par les types existants, notés dans une issue.
+2. **Une ligne dans le tableau de `SKILL.md`**, le reste de la syntaxe dans `references/<type>.md`.
+3. **Une description dans `tests/references/`**, sans qu'aucun autre schéma de référence ne bouge.
+4. **Un essai avec Claude, avant et après** : 10 demandes, une par type existant et le reste pour le nouveau. Accepté si les
+   types existants sont toujours choisis à bon escient, et si la médiane ne dépasse pas +10 % en tokens écrits et +20 % en durée.
+
 ## Tests
 
-`python -m unittest discover tests` : lecture des descriptions, plan, tracé des liens, `--check` et
-placement du kit, sans navigateur ni Internet.
+`python -m unittest discover tests` : lecture des descriptions, plan, tracé des liens, `--check`,
+placement du kit et schémas de référence, sans navigateur ni Internet.
+
+`tests/references.json` garde le dessin de chaque description de `tests/references/` et de chaque exemple : tant qu'il ne
+change pas dans une PR, aucun ancien schéma n'a bougé. Changement voulu : `python tests/test_references.py --write`, puis
+relire le diff. Les mêmes tests plafonnent le temps de placement et la taille de `SKILL.md`.
 
 ## Arborescence
 
@@ -47,7 +63,7 @@ placement du kit, sans navigateur ni Internet.
 SKILL.md             déroulé suivi par Claude
 references/          charte visuelle, API du kit
 examples/            un générateur Python par type de schéma (placement à la main)
-tests/               tests des descriptions, du placement et de `--check`
+tests/               tests des descriptions, du placement et de `--check`, schémas de référence
 scripts/
 ├── spec.py          lit la description texte, choisit couleurs, formes et légende
 ├── layout.py        tire du plan (la grille écrite dans la description) tailles, écarts et tracé des liens

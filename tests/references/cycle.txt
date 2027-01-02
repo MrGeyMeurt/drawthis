@@ -1,0 +1,15 @@
+cycle Réservation {en}
+initial draft = Draft
+actif booked = Booked
+attente hold = On hold
+terminé done = Completed
+terminé gone = Cancelled {rouge}
+draft > booked : confirm
+booked > hold : suspend
+hold > booked : resume
+booked > done : check out
+hold > gone : expire
+plan {
+draft booked done
+.     hold   gone
+}

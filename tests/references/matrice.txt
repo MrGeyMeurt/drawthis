@@ -1,0 +1,6 @@
+matrice Outillage : actuel → cible
+colonnes = Avant > Après
+gardé Tests = Manuels | avant chaque version
+modifié Doc = README | épars > Site | un seul endroit
+nouveau Alertes = Aucune > E-mail | en cas de panne
+retiré Suivi = Tableur | à la main

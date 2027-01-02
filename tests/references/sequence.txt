@@ -1,0 +1,19 @@
+séquence Recherche d'annonces
+acteur u = Utilisateur
+composant api = API | en Go
+composant cache = Cache
+stockage base = Base
+u > api : GET /annonces
+api > api : vérifie les filtres
+alt déjà en cache {
+api > cache : lit
+cache ~> api : annonces
+sinon absent du cache
+loop chaque page {
+api > base : SELECT
+base ~> api : lignes
+}
+}
+note n > base = Lecture seule
+api ~> u : JSON
+note reserve = Sans compte : 20 annonces au plus
