@@ -79,17 +79,25 @@ def is_spec(text):
 
 # ================================================================== lecture
 def _attrs(line):
-    """Sépare « … {attr, attr} » : (ligne sans attributs, [attributs])."""
-    m = re.search(r"\s*\{([^{}]+)\}\s*$", re.sub(r"\}\s*\{", ", ", line))
-    if not m:
-        return line, []
+    """Sépare « … {attr, attr} » : (ligne sans attributs, [attributs]). Un attribut connu se lit où qu'il soit ; avant la fin
+    de la ligne, d'autres accolades sont du texte (« GET /stations/{id} | lecture »)."""
     out = []
-    for a in m.group(1).split(","):
-        if out and key(a.split()[0] if a.split() else "") not in ATTRS:      # virgule dans le texte d'un badge
-            out[-1] += "," + a.rstrip()
-        elif a.strip():
-            out.append(a.strip())
-    return line[:m.start()], out
+
+    def known(a):
+        return key(a.split()[0] if a.split() else "") in ATTRS
+
+    def take(m):
+        group, start = re.sub(r"\}\s*\{", ", ", m[1]).split(","), len(out)
+        if m.end() < len(line) and not known(group[0]):
+            return m[0]
+        for a in group:
+            if len(out) > start and not known(a):      # virgule dans le texte d'un badge
+                out[-1] += "," + a.rstrip()
+            elif a.strip():
+                out.append(a.strip())
+        return ""
+
+    return re.sub(r"\s*\{([^{}]+(?:\}\s*\{[^{}]+)*)\}(?=[\s|]|$)", take, line), out
 
 
 def _options(attrs):
