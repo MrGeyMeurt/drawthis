@@ -30,11 +30,8 @@ pause > recup : non
 recup > tri > fini
 tri > recup : page suivante
 plan {
-alarme  .
-pause   .
-recup   .
-tri     .
-fini    .
+alarme  pause  recup  tri
+.       .      .      fini
 }
 FIN
 ```
@@ -109,9 +106,10 @@ appli  api  file    .
 }
 ```
 
-1. **Un axe.** Chemin principal sur une seule ligne droite : `workflow` en colonne, de haut en bas ;
-   les autres de gauche à droite (demandeurs, services, données, externes). Plus de 8 rangées : les étapes
-   simples du début sur la première rangée, de gauche à droite, puis descendre depuis la dernière.
+1. **Un axe.** Chemin principal sur une seule ligne droite, de gauche à droite (demandeurs, services, données,
+   externes ; étapes d'un `workflow`), 5 colonnes au plus ; la suite d'un long déroulé passe à la rangée du dessous.
+   En vertical, seulement sur demande ou en A4 : de haut en bas ; plus de 8 rangées : les étapes simples du début sur
+   la première rangée, de gauche à droite, puis descendre depuis la dernière.
 2. **Liés = voisins**, sur la même rangée ou la même colonne, sans bloc entre eux : la flèche est
    droite. Chercher la grille où le plus de liens sont droits et où aucun ne se croise.
 3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée), les uns sous les autres.
@@ -119,18 +117,17 @@ appli  api  file    .
    broker, une base lue par trois services). Les cases répétées forment un rectangle. Un bloc qui n'a
    qu'un voisin de ce côté garde une seule case ; un `choix`, un `début`, une `fin` aussi, toujours. Une file qui mène à un cadre se répète tout entière
    sur les mêmes rangées (`switch carte`, `switch carte`) : ses blocs gardent leur hauteur.
-5. **Choix** : la suite normale dessous, l'autre issue à droite, sur la même rangée, au plus près de
-   l'endroit où elle rejoint le flux. Deux boucles ou plus : de côtés différents.
+5. **Choix** : la suite normale dans le sens de lecture, l'autre issue sur le côté (dessous ; à droite en vertical), au
+   plus près de l'endroit où elle rejoint le flux. Deux boucles ou plus : de côtés différents.
 6. **Cadre** = rectangle de cases sans aucun étranger dedans ; ce qui est dehors se range sur les bords,
    en face du bloc auquel il est lié.
-7. **Compact** : 3 à 6 colonnes en largeur, pas de rangée pour un seul bloc isolé s'il tient ailleurs,
-   grands trous à combler. Sans liens (inventaire) : grille pleine, dans l'ordre de lecture.
-8. Support : A4 debout → 2 ou 3 colonnes. README → 4 colonnes au plus, 2:1 ou plus large, même un `workflow` : de
-   gauche à droite, replié sur une 2ᵉ rangée s'il est long ; libellés d'un ou deux mots. Diapo → 4 colonnes et
-   3 rangées au plus (à 5 colonnes, le texte est trop petit), mêmes libellés ; au-delà de 8 blocs, réunir d'abord ceux
-   qui ont le même voisin (`Site, appli`, `Sorties | e-mails, PDF, agenda`). Si `ATTENTION` dit le texte trop petit :
-   resserrer le plan, puis, sur une diapo trop haute, `{sans légende}` ; sinon vue d'ensemble + détail. Un libellé
-   raccourci doit rester juste.
+7. **Compact** : environ deux fois plus large que haut, pour se lire en plein écran ; pas de rangée pour un seul bloc
+   isolé s'il tient ailleurs, grands trous à combler. Sans liens (inventaire) : grille pleine, dans l'ordre de lecture.
+8. Support connu : A4 → en vertical, 2 ou 3 colonnes. README → 4 colonnes au plus, 2:1 ou plus large, libellés d'un
+   ou deux mots. Diapo → 4 colonnes et 3 rangées au plus (à 5 colonnes, le texte est trop petit), mêmes libellés ;
+   au-delà de 8 blocs, réunir d'abord ceux qui ont le même voisin (`Site, appli`, `Sorties | e-mails, PDF, agenda`). Si
+   `ATTENTION` dit le texte trop petit : resserrer le plan, puis, sur une diapo trop haute, `{sans légende}` ; sinon vue
+   d'ensemble + détail. Un libellé raccourci doit rester juste.
 
 Les points de début et de fin d'un `cycle` s'ajoutent seuls, hors du plan.
 
@@ -181,10 +178,10 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 
 ## Avant de dessiner
 
-- **Support** (README, document A4, diapo 16:9) : le demander, sauf si le contexte le dit (README,
-  doc du repo). README → `{readme, sans titre, sans date}` ; trop grand pour ce format → vue d'ensemble dans le
-  README, schéma détaillé à part, en lien. Diapo → `{diapo, sans titre, sans date}`, A4 → `{a4}` ; les deux →
-  deux PNG, `<nom>-a4.png` et `<nom>-diapo.png`, chacun avec son plan.
+- **Format** : ne pas le demander, ne pas en parler. Rien de précisé → schéma complet, en largeur, sans support. La
+  demande dit où il va → s'y adapter : dans un README → `{readme, sans titre, sans date}` ; trop grand → vue
+  d'ensemble dans le README, schéma détaillé à part, en lien. Diapo, présentation → `{diapo, sans titre, sans date}`.
+  Document A4, à imprimer → `{a4}`. Deux endroits → deux PNG, `<nom>-a4.png` et `<nom>-diapo.png`, chacun avec son plan.
 - **Idée pas encore codée** : interview d'abord (skill `grill-me` s'il existe ; sinon questions par
   2-3, du général au détail), puis résumé à valider. « Stop, dessine » l'arrête.
 - **Depuis le code** : lire points d'entrée, appels entre modules, stockage, états.
