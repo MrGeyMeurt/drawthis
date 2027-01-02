@@ -121,11 +121,25 @@ restent droits.
   cadres, aligné sur ce qu'il concerne, sinon en bas.
 - Ne jamais poser un texte sur une ligne de vie, une flèche ou un bord de cadre (`--check` le repère).
 
+## Supports
+
+`{diapo}`, `{a4}` ou `{readme}` sur la première ligne (kit `support=`) : `render.py` calcule la taille d'un texte de 16
+une fois le schéma posé sur son support, l'arrondit à l'unité et prévient sous le minimum. Sans support, rien n'est vérifié.
+
+| Support | Zone utile | Texte affiché, au moins | Schéma au plus, marges comprises |
+|---|---|---|---|
+| `diapo` | 1760 × 860 px (1920 × 1080 moins le titre et les marges) | 22 px | 1280 × 625 |
+| `readme` | 830 px de large (page d'un dépôt GitHub) | 10 px | 1328 de large |
+| `a4` | 482 × 700 pt (debout, moins des marges de 2 cm et une ligne de titre) | 7 pt | 1102 × 1600 |
+
+Resserrer le plan compte plus que grossir le texte : sur une diapo, un même workflow de 5 blocs passe de 14 px en
+colonne à 28 px replié sur deux rangées, contre 19 px en colonne avec un texte une fois et demie plus gros.
+
 ## Recettes par type
 
 **Deux supports** (document et diapo) : deux PNG, `<nom>-a4.png` disposé à la verticale et
 `<nom>-diapo.png` à l'horizontale, avec les mêmes blocs, textes, couleurs et liens ; seule la
-disposition change. Toujours les mettre à jour ensemble.
+disposition change, sauf des petits blocs à réunir pour tenir sur la diapo. Toujours les mettre à jour ensemble.
 
 **Workflow (vertical)** : colonne principale au centre ; branches (« oui » vers une action annexe) dans
 une colonne à droite ; boucle de retour par la gauche (`via=[(x_gauche, y_dep), (x_gauche, y_arr)]`).

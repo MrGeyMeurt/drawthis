@@ -47,6 +47,11 @@ SHAPE_W, LINK_W = 1, 1.5
 GAP = 8             # distance flèche / forme
 MIN_W, PAD_X, PAD_Y = 160, 24, 14
 TITLE, SUBT, SMALL = 20, 16, 14
+SUPPORTS = {  # zone utile (largeur, hauteur), taille minimale d'un texte de 16 une fois affiché
+    "diapo": (1760, 860, 22, "px"),             # 1920 × 1080 moins le titre et les marges
+    "readme": (830, math.inf, 10, "px"),        # largeur d'une image sur la page d'un dépôt GitHub
+    "a4": (482, 700, 7, "pt"),                  # debout, moins des marges de 2 cm et une ligne de titre
+}
 
 _METRICS = None
 
@@ -136,10 +141,13 @@ CORNERS = {"top-left": (-1, -1), "top-right": (1, -1), "bottom-left": (-1, 1), "
 
 class Diagram:
     def __init__(self, title: str, lang: str = "fr", date: str | bool | None = None, subtitle: str | None = None,
-                 style: str = "croquis", header: bool = True):
-        """style : "croquis" (défaut) ou "classique" ; lang : "fr" ou "en" ; date=False : sans date."""
+                 style: str = "croquis", header: bool = True, support: str | None = None):
+        """style : "croquis" (défaut) ou "classique" ; lang : "fr" ou "en" ; date=False : sans date ;
+        support : "diapo", "a4" ou "readme", render.py y vérifie la taille du texte."""
+        if support and support not in SUPPORTS:
+            raise ValueError(f"support « {support} » inconnu ({', '.join(SUPPORTS)})")
         self.els, self.n, self.seed = [], 0, 1000
-        self.title, self.lang, self.style = title, lang, style
+        self.title, self.lang, self.style, self.support = title, lang, style, support
         self.arrows = []        # flèches en attente (routées à save())
         self.content = []       # éléments de contenu (pour placer légende et cartouche)
         self.header, self.date, self.subtitle = header, date, subtitle   # cartouche placé à save()
@@ -591,7 +599,8 @@ class Diagram:
         self._place_legend()
         self._place_header()
         return {"type": "excalidraw", "version": 2, "source": "skill-drawthis",
-                "x-diagram": {"style": self.style, "lang": self.lang, "title": self.title},
+                "x-diagram": {"style": self.style, "lang": self.lang, "title": self.title,
+                              **({"support": self.support} if self.support else {})},
                 "elements": self.els, "appState": {"viewBackgroundColor": "#ffffff", "gridSize": 20},
                 "files": {}}
 

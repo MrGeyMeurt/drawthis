@@ -73,7 +73,8 @@ Boucles, points de début et de fin, légende : automatiques.
 - Nom en légende, si celui déduit ne convient pas : `légende vert = libre` (bloc), `légende >bleu = câble`
   (trait plein), `légende ~orange = sauvegarde` (pointillés).
 - `note id = texte` ou `note id > bloc = texte` : post-it, pour un fait hors du flux ; à placer dans le plan. `sous-titre = …` : contexte, jamais une date.
-- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{sans légende}` (sur demande, et sans ligne `légende …`), `{date 19 déc. 2026}`.
+- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{sans légende}` (sur demande, et sans ligne `légende …`), `{date 19 déc. 2026}` ;
+  support : `{diapo}`, `{a4}` ou `{readme}`, le script vérifie alors la taille du texte affiché.
 
 ## Composer le plan
 
@@ -119,8 +120,12 @@ appli  api  file    .
    en face du bloc auquel il est lié.
 7. **Compact** : 3 à 6 colonnes en largeur, pas de rangée pour un seul bloc isolé s'il tient ailleurs,
    grands trous à combler. Sans liens (inventaire) : grille pleine, dans l'ordre de lecture.
-8. Support : A4 debout → 2 ou 3 colonnes ; diapo → plus large que haut ; README → 4 colonnes au plus, 2:1 ou
-   plus large, même un `workflow` : de gauche à droite, replié sur une 2ᵉ rangée s'il est long.
+8. Support : A4 debout → 2 ou 3 colonnes. README → 4 colonnes au plus, 2:1 ou plus large, même un `workflow` : de
+   gauche à droite, replié sur une 2ᵉ rangée s'il est long ; libellés d'un ou deux mots. Diapo → 4 colonnes et
+   3 rangées au plus (à 5 colonnes, le texte est trop petit), mêmes libellés ; au-delà de 8 blocs, réunir d'abord ceux
+   qui ont le même voisin (`Site, appli`, `Sorties | e-mails, PDF, agenda`). Si `ATTENTION` dit le texte trop petit :
+   resserrer le plan, puis, sur une diapo trop haute, `{sans légende}` ; sinon vue d'ensemble + détail. Un libellé
+   raccourci doit rester juste.
 
 Les points de début et de fin d'un `cycle` s'ajoutent seuls, hors du plan.
 
@@ -172,9 +177,9 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 ## Avant de dessiner
 
 - **Support** (README, document A4, diapo 16:9) : le demander, sauf si le contexte le dit (README,
-  doc du repo). README → `{sans titre, sans date}` ; trop grand pour ce format → vue d'ensemble dans le
-  README, schéma détaillé à part, en lien. A4 et diapo → deux PNG, `<nom>-a4.png` et `<nom>-diapo.png`,
-  chacun avec son plan.
+  doc du repo). README → `{readme, sans titre, sans date}` ; trop grand pour ce format → vue d'ensemble dans le
+  README, schéma détaillé à part, en lien. Diapo → `{diapo, sans titre, sans date}`, A4 → `{a4}` ; les deux →
+  deux PNG, `<nom>-a4.png` et `<nom>-diapo.png`, chacun avec son plan.
 - **Idée pas encore codée** : interview d'abord (skill `grill-me` s'il existe ; sinon questions par
   2-3, du général au détail), puis résumé à valider. « Stop, dessine » l'arrête.
 - **Depuis le code** : lire points d'entrée, appels entre modules, stockage, états.
@@ -184,12 +189,12 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
   comme ci-dessus : ajouter un bloc = remplacer une ligne par elle-même suivie des nouvelles, et lui
   donner une case du plan. Source en
   Python (`from kit import`, anciens schémas) : pareil, positions calculées à la main ; API :
-  `references/format-excalidraw.md`. Garder langue, style et format.
+  `references/format-excalidraw.md`. Garder langue, style et format, sans ajouter de support.
 
 ## Livrer
 
 Deux lignes au plus : « Schéma prêt » + chemin ; dans un repo, proposer l'intégration (jamais d'office).
-Ajouter seulement ce qui a été laissé hors du schéma ou un défaut restant. Ne pas décrire le schéma,
+Ajouter seulement ce qui a été laissé hors du schéma (dont une légende retirée) ou un défaut restant. Ne pas décrire le schéma,
 sauf si une analyse est demandée.
 
 ## Si ça coince

@@ -1,4 +1,6 @@
 """Tests de render.py --check, sans navigateur : python -m unittest discover tests"""
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -107,6 +109,23 @@ class Remplacement(unittest.TestCase):
                 data, new = load_scene(png, subs)
                 self.assertEqual("décision" in [e.get("text") for e in data["elements"]], shown)
                 src = new.replace("étape a = Après", "étape a = A")
+
+
+class Support(unittest.TestCase):
+    def test_marges_demandees_comptees(self):
+        """--padding élargit le PNG, donc réduit le texte une fois affiché."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "s.txt"
+            src.write_text("workflow T {a4}\nétape a = A\nétape b = B\na > b\nplan {\na b\n}", encoding="utf-8")
+            for padding, warned in (("40", False), ("600", True)):
+                with mock.patch.object(sys, "argv", ["render.py", str(src), "--check", "--padding", padding]), \
+                        contextlib.redirect_stdout(io.StringIO()) as out:
+                    render.main()
+                self.assertEqual("ATTENTION : a4" in out.getvalue(), warned)
+
+    def test_support_inconnu_refuse(self):
+        with self.assertRaises(ValueError):
+            Diagram("T", support="A4")
 
 
 class Profils(unittest.TestCase):

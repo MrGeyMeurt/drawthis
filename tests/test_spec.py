@@ -62,6 +62,7 @@ class Lecture(unittest.TestCase):
         self.refuse("workflow X\nétape a = A {violette}\nplan {\na\n}", "attribut inconnu")
         self.refuse("workflow X {sans legend}\nétape a = A", "option inconnue « sans legend »")
         self.refuse("workflow X {date}\nétape a = A", "option inconnue « date »")
+        self.refuse("workflow X {diapo, a4}\nétape a = A", "un seul support")
         self.refuse("workflow X {sans légende}\nétape a = A\nlégende bleu = tâche", "ligne 3 : « légende … » sans effet")
 
     def test_accents_et_alias(self):
@@ -120,6 +121,42 @@ class Charte(unittest.TestCase):
             self.assertNotIn(name, texts(data))
             self.assertTrue(texts(data)[-1].startswith("Mis à jour le "))
             self.assertEqual(render.validate(data), ([], []))
+
+
+class Support(unittest.TestCase):
+    """Taille du texte une fois le schéma posé sur une diapo, une page A4 ou un README."""
+
+    def warn(self, opts, *rows, padding=40):
+        head = WORKFLOW.split("plan {")[0].replace("\n", f" {{{opts}}}\n", 1)
+        return render.validate(scene(head + "\n".join(["plan {", *rows, "}"])), padding)[1]
+
+    def test_diapo_en_colonne_signalee_repliee_acceptee(self):
+        w = self.warn("diapo, sans titre, sans date", "alarme .", "pause  .", "recup  .", ".      fini")
+        self.assertEqual(len(w), 1, w)
+        self.assertRegex(w[0], r"^diapo : texte affiché à \d+ px, 22 au moins ; le schéma fait \d+ × \d+, viser 1280 × 625 au plus$")
+        self.assertEqual(self.warn("diapo, sans titre, sans date", "alarme pause recup", ".      fini  ."), [])
+
+    def test_a4_et_readme(self):
+        column, row = ("alarme .", "pause  fini", "recup  ."), ("alarme . pause . recup", ".  fini .  . .")
+        self.assertEqual(self.warn("a4", *column) + self.warn("readme", *column) + self.warn("readme", *row), [])
+        self.assertIn("viser 1102 × 1600 au plus", self.warn("a4", *row, padding=100)[0])
+
+    def test_maximum_annonce_accepte(self):
+        """Taille arrondie : un schéma à la taille conseillée passe, 10 % plus large non."""
+        def box(support, w, h):
+            e = {"id": "a", "type": "rectangle", "x": 0, "y": 0, "width": w - 80, "height": h - 80}
+            return render.validate({"elements": [e], "x-diagram": {"support": support}})[1]
+        for support, w, h in (("diapo", 1280, 625), ("a4", 1102, 1600), ("readme", 1328, 5000)):
+            self.assertEqual(box(support, w, h), [])
+            self.assertIn(f"viser {w}", box(support, w * 1.1, h)[0])
+
+    def test_marges_comprises(self):
+        row = "alarme pause recup fini",
+        self.assertEqual([len(self.warn("a4", *row, padding=p)) for p in (0, 200)], [0, 1])
+
+    def test_rien_sans_support(self):
+        self.assertEqual(self.warn("sans titre", "alarme .", "pause  fini", "recup  ."), [])
+        self.assertNotIn("support", scene(WORKFLOW)["x-diagram"])
 
 
 class Plan(unittest.TestCase):

@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
 import shutil
 import struct
@@ -39,7 +40,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import spec  # noqa: E402
-from kit import cache_dir, crossing, text_width  # noqa: E402
+from kit import SUBT, SUPPORTS, cache_dir, crossing, text_width  # noqa: E402
 
 EXCALIDRAW_VERSION = "0.18.0"
 STYLES = {"croquis": {"roughness": 1, "fontFamily": 5}, "classique": {"roughness": 0, "fontFamily": 6}}
@@ -112,7 +113,7 @@ def core(e):
     return x0 + mx, y0 + my, x1 - mx, y1 - my
 
 
-def validate(data):
+def validate(data, padding=40):
     errors, warnings = [], []
     els = [e for e in data["elements"] if not e.get("isDeleted")]
     ids = {}
@@ -145,6 +146,15 @@ def validate(data):
                 b = e.get(side)
                 if b and b.get("elementId") not in ids:
                     errors.append(f"{side} de {e['id']} vers un élément absent")
+    support = data.get("x-diagram", {}).get("support")
+    if support:
+        width, height, least, unit = SUPPORTS[support]
+        w, h = (max(t) - min(t) + 2 * padding for t in zip(*(p for e in els for s in segments(e) for p in s)))
+        size = round(SUBT * min(width / w, height / h))
+        if size < least:
+            most = " × ".join(f"{SUBT * t / least:.0f}" for t in (width, height) if t < math.inf)
+            warnings.append(f"{support} : texte affiché à {size} {unit}, {least} au moins ; le schéma fait {w:.0f} × {h:.0f}, "
+                            f"viser {most}{' de large' * (height == math.inf)} au plus")
     groups = {}
     for e in els:
         for g in e.get("groupIds") or []:
@@ -545,7 +555,7 @@ def main():
 
 def draw(a, browser, t0):
     data, gen_src = load_scene(a.input, a.sub)
-    errors, warnings = validate(data)
+    errors, warnings = validate(data, a.padding)
     for w in warnings:
         print("  ATTENTION :", w)
     if errors:
