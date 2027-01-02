@@ -26,7 +26,7 @@ import re
 import unicodedata
 
 import layout
-from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, TITLE, Diagram, text_height, text_width
+from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, SUPPORTS, TITLE, Diagram, text_height, text_width
 
 MIN_W = 120                   # largeur minimale d'un bloc : proche du texte même quand il est court (kit : 160)
 
@@ -54,7 +54,7 @@ ALIAS = {"declencheur": "debut", "start": "debut", "step": "etape", "decision": 
          "new": "nouveau", "removed": "retire", "composant": "service", "frame": "cadre", "group": "cadre",
          "cycle-de-vie": "cycle", "matrix": "matrice", "lifecycle": "cycle", "actor": "acteur", "ai": "ia"}
 ATTRS = {*COLORS, *LINKS, "prevu", "planned", "pointille", "dashed", "rect", "ellipse", "cylinder", "diamond"}
-OPTIONS = {"en", "fr", "classique", "croquis", "sans titre", "sans date", "sans legende"}      # et « date … » ; fr, croquis : par défaut
+OPTIONS = {"en", "fr", "classique", "croquis", "sans titre", "sans date", "sans legende", *SUPPORTS}      # et « date … » ; fr, croquis : par défaut
 PLAIN = {"note", "legende", "legend", "sous-titre", "subtitle"}      # lignes sans attribut
 NO_BLOCK = {"structure": "une structure n'a ni bloc ni lien : « cadre Nom { », « zone couleur Nom = feuille ; … », « colonne Titre », « texte … »",
             "matrice": "une matrice n'a ni bloc ni lien : « gardé / modifié / nouveau / retiré Nom = actuel | détail > cible | détail »"}
@@ -101,7 +101,9 @@ def _options(attrs):
         elif key(o) in OPTIONS or key(o).startswith("date "):
             out.append(o)
         else:
-            raise SpecError(f"première ligne : option inconnue « {o} » (possibles : en, classique, sans titre, sans date, sans légende, date …)")
+            raise SpecError(f"première ligne : option inconnue « {o} » (possibles : en, classique, sans titre, sans date, sans légende, date …, {', '.join(SUPPORTS)})")
+    if len({*map(key, out)} & {*SUPPORTS}) > 1:
+        raise SpecError("première ligne : un seul support par schéma, donc un PNG pour chacun")
     return out
 
 
@@ -286,7 +288,7 @@ def _diagram(doc):
     date = next((a[5:] for a in doc["opts"] if key(a).startswith("date ")), None)
     return Diagram(doc["title"], lang="en" if "en" in o else "fr", subtitle=doc["sub"],
                    style="classique" if "classique" in o else "croquis", header="sans titre" not in o,
-                   date=False if "sans date" in o else date)
+                   date=False if "sans date" in o else date, support=next((s for s in SUPPORTS if s in o), None))
 
 
 def _legend(d, doc, roles, links, colors, planned):
