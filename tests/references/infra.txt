@@ -1,0 +1,38 @@
+infra Sauvegardes
+légende >noir = câble
+cadre pc = Portable {
+disque plan = Plan critique | 7 dossiers {vert quotidien}
+service outil = Outil | chiffre
+disque films = Films {rouge un seul disque, aucune copie}
+disque jeux = Jeux {jaune prévu}
+service mdp = Mots de passe
+}
+cadre loin = Hébergeur {
+stockage box = Boîte distante | dépôt chiffré
+stockage snap = Instantanés {vert anti-effacement}
+}
+externe sonde = Sonde | quotidienne
+appareil moi = Moi | e-mail
+appareil papier = Copie papier | hors du PC
+manque hors = Copie hors ligne | manquante
+cadre ext = Disques externes {
+stockage m = Photos
+stockage t = Voyages
+stockage x = Archives
+}
+cadre nas = NAS {
+service ha = Domotique | sauvegarde chiffrée
+}
+plan > outil
+outil ~> box : clé dédiée {orange}
+box ~> snap : 05:00 UTC {orange}
+outil ~> sonde : hook {bleu}
+sonde ~> moi : 3 j sans succès, erreur {bleu}
+mdp ~> papier : copie à la main {gris}
+ha ~> box : sous-compte {orange}
+plan {
+plan   outil  box     sonde
+films  jeux   snap    moi
+.      mdp    papier  hors
+m      t      x       ha
+}

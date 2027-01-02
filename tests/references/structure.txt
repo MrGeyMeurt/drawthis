@@ -1,0 +1,17 @@
+structure Image Docker : contenu
+colonne Aujourd'hui
+cadre image livrée {
+zone gris Base = node:20
+zone violet Dépendances = node_modules/ ; outils de build (90 px)
+zone bleu Code = src/ ; dist/
+}
+colonne Cible
+cadre étape build {
+zone violet Dépendances = node_modules/
+}
+texte COPY --from=build
+cadre image finale {
+zone gris Base = node:20-slim
+zone bleu Code = dist/
+}
+note n = 1,2 Go → 180 Mo

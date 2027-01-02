@@ -1,0 +1,22 @@
+architecture Suivi de colis
+client site = Site | React
+client appli = Appli | Flutter
+cadre srv = Serveur {
+service api = API | FastAPI
+cadre interne = Tâches de fond {
+données file = File | Redis
+service worker = Worker | Celery
+}
+données base = Base | PostgreSQL
+}
+externe sms = Service SMS
+site, appli > api : HTTPS
+api > base : lit et écrit
+api > file : ajoute une tâche
+worker > file : consomme
+worker > sms : prévient
+plan {
+site   api  base    .
+appli  api  file    .
+.      .    worker  sms
+}

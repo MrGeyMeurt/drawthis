@@ -1,0 +1,12 @@
+architecture Boutique : paiement {classique, diapo}
+palette bleu=#3b5bdb violet=#0b7285
+client site = Site
+service api = API
+données base = Base
+externe banque = Banque
+site > api > base
+api > banque : débite {bleu}
+plan {
+site api base
+.    api banque
+}

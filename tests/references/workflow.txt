@@ -1,0 +1,26 @@
+workflow Commande en ligne : traitement
+sous-titre = Boutique de démonstration
+début panier = Panier validé
+ia tri = Contrôle | commande suspecte
+choix stock = Stock suffisant ?
+étape prep = Préparation | entrepôt
+erreur panne = Paiement refusé {jaune à relancer}
+fin envoi = Expédiée
+fin refus = Annulée | rupture {rouge}
+étape suivi = Suivi du colis {prévu}
+légende rouge = refus
+note limite > prep = Avant 16 h seulement
+panier > tri > stock
+tri > panne
+panne > tri : nouvelle carte
+stock > prep : oui
+stock > refus : non
+prep > envoi
+envoi ~> suivi {prévu}
+plan {
+.       panier .
+panne   tri    .
+.       stock  refus
+limite  prep   .
+.       envoi  suivi
+}
