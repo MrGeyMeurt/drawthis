@@ -11,7 +11,8 @@ corriger un fichier existant ou comprendre un avertissement de `render.py --chec
 ```python
 from kit import Diagram
 d = Diagram("Titre", lang="fr"|"en", style="croquis", subtitle=None, date=None,   # cartouche placé à save() : titre centré + sous-titre, date en pied ; header=False pour l'omettre
-            support=None)                            # "diapo" | "a4" | "readme" : taille du texte affiché vérifiée
+            support=None,                            # "diapo" | "a4" | "readme" : taille du texte affiché vérifiée
+            palette=None)                            # charte d'un projet : {"bleu": "#3b5bdb"}, voir charte.md
 n = d.block(titre, sous_titre, couleur, cx, cy, shape="rect"|"ellipse"|"diamond"|"cylinder",
             dashed=False, w=None, h=None)           # placé par son CENTRE, taille calculée
 Diagram.size_for(titre, sous_titre, shape)           # (w, h) avant placement, pour aligner

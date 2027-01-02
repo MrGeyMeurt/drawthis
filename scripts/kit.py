@@ -27,6 +27,7 @@ import itertools
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -52,6 +53,7 @@ SUPPORTS = {  # zone utile (largeur, hauteur), taille minimale d'un texte de 16 
     "readme": (830, math.inf, 10, "px"),        # largeur d'une image sur la page d'un dépôt GitHub
     "a4": (482, 700, 7, "pt"),                  # debout, moins des marges de 2 cm et une ligne de titre
 }
+BRAND = ("bleu", "violet", "vert", "gris", "orange")      # couleurs qu'une charte peut remplacer
 
 _METRICS = None
 
@@ -139,15 +141,71 @@ _NORMAL = {"left": (-1, 0), "right": (1, 0), "top": (0, -1), "bottom": (0, 1)}
 CORNERS = {"top-left": (-1, -1), "top-right": (1, -1), "bottom-left": (-1, 1), "bottom-right": (1, 1)}
 
 
+# ================================================================== charte d'un projet
+def _linear(c):
+    """« #rrggbb » → rouge, vert, bleu linéaires, de 0 à 1."""
+    return [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))]
+
+
+def _mix(c, part, end):
+    """Couleur c gardée à `part` (0 à 1), complétée de blanc (end=255) ou de noir (end=0)."""
+    return "#" + "".join(f"{round(int(c[i:i + 2], 16) * part + end * (1 - part)):02x}" for i in (1, 3, 5))
+
+
+def contrast(a, b):
+    """Contraste WCAG entre deux couleurs, de 1 à 21."""
+    lo, hi = sorted(sum(k * v for k, v in zip((0.2126, 0.7152, 0.0722), _linear(c))) for c in (a, b))
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def far(a, b):
+    """Écart perçu entre deux couleurs (distance OKLab)."""
+    def lab(c):
+        r, g, b = _linear(c)
+        l, m, s = ((x * r + y * g + z * b) ** (1 / 3) for x, y, z in
+                   ((0.4122, 0.5363, 0.0515), (0.2119, 0.6807, 0.1074), (0.0883, 0.2817, 0.6300)))
+        return 0.2105 * l + 0.7936 * m - 0.0041 * s, 1.9780 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s
+    return math.dist(lab(a), lab(b))
+
+
+def brand(c):
+    """Couleur d'une charte → (fond, trait, zone, feuille) : un fond clair où un sous-titre reste lisible,
+    un trait foncé juste assez pour se lire sur blanc."""
+    fond = next(f for t in range(60, -1, -1) if contrast(SUB, f := _mix(c, t / 100, 255)) >= 5.5)
+    trait = next(s for t in range(100, -1, -1) if contrast(s := _mix(c, t / 100, 0), "#ffffff") >= 3)
+    return fond, trait, _mix(fond, 0.3, 255), _mix(fond, 0.6, 255)
+
+
+def themed(palette):
+    """COLORS, TINTS et LINKS, avec les couleurs de la charte {"bleu": "#3b5bdb"} à la place de celles qu'elle cite."""
+    if not palette:
+        return COLORS, TINTS, LINKS      # les tables elles-mêmes : un générateur a pu y ajouter une couleur
+    colors, tints, links = dict(COLORS), dict(TINTS), dict(LINKS)
+    for name, code in palette.items():
+        if name not in BRAND or not re.fullmatch("#[0-9a-fA-F]{6}", code):
+            raise ValueError(f"palette : « {name}={code} » refusé ; attendu : {', '.join(BRAND)} = #rrggbb (rouge et jaune gardent leur sens)")
+        fond, trait, zone, leaf = brand(code)
+        if name in COLORS:
+            colors[name], tints[name] = (fond, trait), (zone, leaf)
+        if name in LINKS:
+            links[name] = trait
+    return colors, tints, links
+
+
 class Diagram:
     def __init__(self, title: str, lang: str = "fr", date: str | bool | None = None, subtitle: str | None = None,
-                 style: str = "croquis", header: bool = True, support: str | None = None):
+                 style: str = "croquis", header: bool = True, support: str | None = None,
+                 palette: dict | None = None):
         """style : "croquis" (défaut) ou "classique" ; lang : "fr" ou "en" ; date=False : sans date ;
-        support : "diapo", "a4" ou "readme", render.py y vérifie la taille du texte."""
+        support : "diapo", "a4" ou "readme", render.py y vérifie la taille du texte ;
+        palette : couleurs d'une charte, {"bleu": "#3b5bdb"}."""
         if support and support not in SUPPORTS:
             raise ValueError(f"support « {support} » inconnu ({', '.join(SUPPORTS)})")
         self.els, self.n, self.seed = [], 0, 1000
         self.title, self.lang, self.style, self.support = title, lang, style, support
+        self.palette = palette or {}
+        self.colors, self.tints, self.links = themed(self.palette)
+        self.used = set()       # (famille, couleur) dessinées : render.py y compare celles de la charte
         self.arrows = []        # flèches en attente (routées à save())
         self.content = []       # éléments de contenu (pour placer légende et cartouche)
         self.header, self.date, self.subtitle = header, date, subtitle   # cartouche placé à save()
@@ -211,7 +269,8 @@ class Diagram:
         aw, ah = self.size_for(title, sub, shape, min_w)
         w, h = max(w or 0, aw), max(h or 0, ah)
         x, y = cx - w / 2, cy - h / 2
-        bg, st = COLORS[color]
+        bg, st = self.colors[color]
+        self.used.add(("blocs", color))
         g = self._id("g")
         style = "dashed" if dashed else "solid"
         if shape == "cylinder":
@@ -262,7 +321,8 @@ class Diagram:
         items : libellés (chasse fixe) ou (libellé, hauteur) ; « … » pour une répétition.
         Placée par son centre horizontal `cx` et son bord HAUT `top` ; empiler avec `top=zone.bottom + 18`.
         `w` et les hauteurs sont des minimums, agrandis si le texte ne tient pas."""
-        zbg, lbg = TINTS[color]
+        zbg, lbg = self.tints[color]
+        self.used.add(("zones", color))
         items = [it if isinstance(it, tuple) else (it, 44) for it in items]
         items = [(lab, max(lh, text_height(lab, SUBT) + 24)) for lab, lh in items]
         tw = max([text_width(title, TITLE)] + [text_width(lab, SUBT, MONO) for lab, _ in items])
@@ -282,8 +342,10 @@ class Diagram:
         return Node(el["id"], "zone", cx - w / 2, top, w, h)
 
     def badge(self, node: Node, label, color, gap=14) -> Node:
-        """Petite étiquette de statut centrée sous un bloc."""
-        bg, st = COLORS[color]
+        """Petite étiquette de statut centrée sous un bloc. Le vert d'un statut ne suit pas la charte."""
+        bg, st = (COLORS if color == "vert" else self.colors)[color]
+        if color != "vert":
+            self.used.add(("blocs", color))
         w = text_width(label, SMALL) + 28
         x, y = node.cx - w / 2, node.bottom + gap
         g = self._id("g")
@@ -355,7 +417,9 @@ class Diagram:
                 sides = ("bottom", "top") if dy > 0 else ("top", "bottom")
             else:
                 sides = ("right", "left") if dx > 0 else ("left", "right")
-        spec = dict(a=a, b=b, sides=sides or (None, None), via=via or [], color=LINKS.get(color, color),
+        if color in self.links:
+            self.used.add(("liens pointillés" if dashed else "liens", color))
+        spec = dict(a=a, b=b, sides=sides or (None, None), via=via or [], color=self.links.get(color, color),
                     dashed=dashed, label=label, label_at=label_at, head=head, spread=spread)
         self.arrows.append(spec)
         return spec
@@ -540,13 +604,13 @@ class Diagram:
         for it in items:
             if it[0] == "ligne":
                 _, col, dashed, lab = it
-                c = LINKS.get(col, col)
+                c = self.links.get(col, col)
                 self._el("line", x, y + 12, 28, 0, points=[[0, 0], [28, 0]], strokeColor=c, strokeWidth=LINK_W,
                          strokeStyle="dashed" if dashed else "solid", content=False)
                 t = self.text(lab, x + 38, y + 2, SUBT, SUB, align="left", content=False)
             else:
                 col, lab, dashed = (*it, False)[:3]
-                bg, st = COLORS[col]
+                bg, st = self.colors[col]
                 self._el("rectangle", x, y, 24, 24, backgroundColor=bg, strokeColor=st, content=False,
                          **({"strokeStyle": "dashed"} if dashed else {}))
                 t = self.text(lab, x + 34, y + 2, SUBT, SUB, align="left", content=False)
@@ -600,7 +664,8 @@ class Diagram:
         self._place_header()
         return {"type": "excalidraw", "version": 2, "source": "skill-drawthis",
                 "x-diagram": {"style": self.style, "lang": self.lang, "title": self.title,
-                              **({"support": self.support} if self.support else {})},
+                              **({"support": self.support} if self.support else {}),
+                              **({"palette": self.palette, "used": sorted(self.used)} if self.palette else {})},
                 "elements": self.els, "appState": {"viewBackgroundColor": "#ffffff", "gridSize": 20},
                 "files": {}}
 

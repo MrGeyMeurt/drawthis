@@ -14,7 +14,7 @@ os.environ["DRAWTHIS_CACHE"] = str(ROOT / "tests" / "absent")   # largeurs livr�
 
 import json  # noqa: E402
 
-from kit import Diagram  # noqa: E402
+from kit import Diagram, brand  # noqa: E402
 import render  # noqa: E402
 from render import load_scene, validate  # noqa: E402
 
@@ -109,6 +109,16 @@ class Remplacement(unittest.TestCase):
                 data, new = load_scene(png, subs)
                 self.assertEqual("décision" in [e.get("text") for e in data["elements"]], shown)
                 src = new.replace("étape a = Après", "étape a = A")
+
+    def test_palette_survit_a_une_mise_a_jour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "s.png"
+            blank = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\0IEND\xaeB`\x82"
+            src = "workflow T\npalette bleu=#0b7285\nétape a = A\nplan {\na\n}"
+            for subs, color in (([("étape a = A", "étape a = B")], brand("#0b7285")[0]), ([("palette bleu=#0b7285", "")], "#a5d8ff")):
+                png.write_bytes(render.png_add_text(blank, {render.GEN_KEY: src}))
+                data, _ = load_scene(png, subs)
+                self.assertIn(color, [e["backgroundColor"] for e in data["elements"]])
 
 
 class Support(unittest.TestCase):
