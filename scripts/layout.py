@@ -468,6 +468,13 @@ class Plan:
         for i, t in single.items():
             size[t] = max(size[t], natural[i])
         size = [s or 40 for s in size]
+        shared = {k for _, _, units in self.clusters for u in units for k, _ in u}
+        for c0, c1, r0, r1 in (box for _, _, box in self.groups.values()) if not axis else ():
+            for k, segs in self.segs.items():        # libellé d'une flèche verticale : dans le cadre, à 6 px du bord au moins
+                (h, line, a, b), lw = segs[0], self.links[k].lw
+                if lw and len(segs) == 1 and not h and min(a, b) <= 2 * r1 + 1 and max(a, b) > 2 * r0 and \
+                        (line == 2 * c1 + 1 or k in shared and line == 2 * c0 + 1):       # trait partagé : écarté de l'axe, libellé d'un côté ou de l'autre
+                    size[line // 2] = max(size[line // 2], 2 * (lw + 15 + STEP * (k in shared) + 6 - PAD))
         first, last, inner, lead = self._gaps(axis, n, size)
         large = []
         for g, (_, _, (c0, c1, r0, _)) in self.groups.items() if not axis else ():
