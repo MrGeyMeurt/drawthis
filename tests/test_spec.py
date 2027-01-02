@@ -77,6 +77,23 @@ class Lecture(unittest.TestCase):
         self.assertEqual([(l["a"], l["b"], l["label"]) for l in doc["links"]],
                          [("a", "c", None), ("b", "c", None), ("c", "d", "fini")])
 
+    def test_attribut_lu_ou_qu_il_soit(self):
+        """Avant le détail, après l'identifiant ou avant le libellé d'un lien : comme en fin de ligne."""
+        def read(block, link="b > c : refus"):
+            doc = spec.parse(f"workflow T\n{block}\nfin c = C\n{link}")
+            return doc["nodes"][0], doc["links"][0]
+        end = read("fin b = Annulée | 3 refus {rouge, prévu}")
+        for line in ("fin b = Annulée {rouge, prévu} | 3 refus", "fin b = Annulée{rouge}| 3 refus {prévu}", "fin b {rouge} {prévu} = Annulée | 3 refus"):
+            self.assertEqual(read(line), end, line)
+        self.assertEqual(read("fin b = B {vert payé, puis rendu} | 3 refus"), read("fin b = B | 3 refus {vert payé, puis rendu}"))
+        self.assertEqual(read("fin b = B", "b > c {rouge} : refus"), read("fin b = B", "b > c : refus {rouge}"))
+        self.refuse("workflow T\nfin b = B {vert payé} | 3 refus {rose}\nplan {\nb\n}", "attribut inconnu « rose »")
+
+    def test_accolades_du_texte_gardees(self):
+        doc = spec.parse("workflow T\nétape b = GET /{id} | lit /{vert}/x et {nom}, trié\nfin c = C\nb > c : PUT /{id} puis lit")
+        self.assertEqual([doc["nodes"][0][k] for k in ("title", "sub", "attrs")], ["GET /{id}", "lit /{vert}/x et {nom}, trié", []])
+        self.assertEqual(doc["links"][0]["label"], "PUT /{id} puis lit")
+
     def test_reconnait_une_description(self):
         self.assertTrue(spec.is_spec(WORKFLOW))
         self.assertTrue(spec.is_spec("# commentaire\n\nSéquence Titre"))
@@ -625,6 +642,7 @@ class RienIgnore(unittest.TestCase):
         seq, mat, st = "séquence T\nacteur u = U\ncomposant a = A\nu > a : x\n", "matrice T\ngardé A = b\n", "structure T\nzone A = b\n"
         for text in (seq + "cadre c = C {\n}", seq + "service s = S {rouge}", seq + "u > a : y {bleu}", seq + "colonnes = a > b", seq + "légende rouge = x",
                      mat + "service s = S", mat + "a > b", mat + "cadre c {\n}", mat + "colonnes = seule", mat + "légende rouge = x", mat + "gardé C = d {rouge}",
+                     mat + "gardé C = d {vert} | e > f", seq + "u > a : y {bleu} puis z",
                      mat + "note n > A = x", st + "service s = S", st + "a > b", st + "légende bleu = x", st + "zone B = c {bleu}",
                      WORKFLOW + "\nnote n = x {rouge}", WORKFLOW + "\ncolonnes = a > b"):
             with self.assertRaises(spec.SpecError, msg=text):
