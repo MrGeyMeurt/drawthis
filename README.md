@@ -1,19 +1,9 @@
 # drawthis
 
-Plugin Claude Code qui génère des schémas au style dessiné à la main : workflow, architecture, 
-cycle de vie, infra, séquence, matrice actuel → cible, structure. Chaque schéma tient en un seul PNG, que 
-tu peux rouvrir sur [excalidraw.com](https://excalidraw.com) pour le retoucher et que Claude peut mettre à jour. Le dossier 
-[`examples/`](examples/) contient le script d'un exemple par type de schéma.
+Un plugin Claude Code qui transforme une demande en schéma au style dessiné à la main : un seul PNG,
+que tu peux retoucher ou faire mettre à jour.
 
-![Utiliser drawthis : demande, préparation par Claude, validation, schéma PNG, puis retouche ou mise à jour](docs/diagrams/drawthis-deroule.png)
-
-## Prérequis
-
-Normalement déjà présents :
-- **Python 3**
-- **un navigateur Chrome, Edge, Chromium ou Brave**, pas Safari ni Firefox (sous Windows, Edge
-  est déjà installé)
-- **Internet au moment du rendu** (la bibliothèque Excalidraw est chargée depuis esm.sh)
+![Utiliser drawthis : demande, préparation par l'IA, validation, schéma PNG, puis retouche ou mise à jour](docs/diagrams/drawthis-deroule.png)
 
 ## Installation
 
@@ -24,49 +14,64 @@ Dans Claude Code :
 /plugin install drawthis@drawthis
 ```
 
-Par défaut, Claude Code ne met pas à jour tout seul les plugins qui ne viennent pas d'Anthropic. Pour
-l'activer : `/plugin`, onglet **Marketplaces**, `drawthis`, puis **Enable auto-update**. Pour une mise à
-jour à la main :
+Rien d'autre à installer si tu as Python 3 et Chrome, Edge, Chromium ou Brave (pas Safari ni Firefox).
+Le rendu a besoin d'Internet.
+
+Avec un autre agent (Codex, Cursor, Gemini CLI…) : `npx skills add MrGeyMeurt/drawthis`. Surtout testé avec Claude Code.
+
+<details>
+<summary>Recevoir les mises à jour</summary>
+
+Dans `/plugin`, onglet **Marketplaces**, `drawthis`, choisis **Enable auto-update**. Ou à la main :
 
 ```
 /plugin marketplace update drawthis
 /reload-plugins
 ```
 
+</details>
+
 ## Utilisation
 
-Demande-le simplement à Claude : « dessine l'archi de ce projet », « quels schémas seraient utiles
-ici, pour moi ou pour les partager ? », « planifions la feature X avec un workflow », « mets à jour
-le schéma stockage : ajoute le NAS », « en classique », « en anglais », « pour une diapo »,
-« aux couleurs du projet », ou tape `/drawthis`.
+Demande avec tes mots, ou tape `/drawthis` :
 
-Les textes du schéma suivent la langue des documents du projet (français s'il n'y en a pas). « En anglais »
-ou « en français » dans ta demande l'emporte toujours.
+| Tu veux | Demande |
+|---|---|
+| Voir un projet | « dessine l'archi de ce projet » |
+| Savoir quoi montrer | « quels schémas seraient utiles ici ? » |
+| Cadrer une idée avant de coder | « planifions la feature X avec un workflow » |
+| Mettre à jour | « mets à jour le schéma stockage : ajoute le NAS » |
+| Un format précis | « pour une diapo », « pour un README », « pour un document A4 » |
+| Un autre style | « aux couleurs du projet », « en classique », « en anglais » |
 
-Le PNG arrive dans `docs/diagrams/<nom>.png`. Il contient sa scène et sa source : tu peux l'ouvrir 
-et le modifier sur [excalidraw.com](https://excalidraw.com), demander à Claude de le mettre à jour, 
-ou le partager tel quel. Un outil de compression d'images supprime ces données. Si tu veux un PNG 
-sans elles, demande-le « sans données intégrées ».
+Le PNG arrive dans `docs/diagrams/`. Ouvre-le sur [excalidraw.com](https://excalidraw.com) pour le retoucher
+toi-même. Il contient sa source : ne le compresse pas si tu veux pouvoir le mettre à jour, et demande
+« sans données intégrées » pour le publier sans elle.
 
-## Dépannage
+## Exemples
 
-- **« aucun navigateur … trouvé »** : indique le chemin avec `--browser`, ou retiens-le avec la
-  variable `DRAWTHIS_BROWSER`.
-- **« bibliothèque Excalidraw non chargée »** : pas d'accès à esm.sh. Si le sandbox de Claude Code
-  bloque le réseau, autorise-le pour cette commande.
-- **« serveur local impossible »** : le sandbox de Claude Code (macOS, Linux) empêche le rendu
-  de lancer son serveur local, et Chrome ne peut pas y tourner non plus. Claude relance donc
-  la commande hors sandbox et te demande l'autorisation : accepte. Pour ne plus avoir à le faire,
-  ajoute `"Bash(python3 */drawthis/scripts/render.py *)"` à permissions.allow dans `~/.claude/settings.json`.
-  La description d'un schéma est du texte, jamais exécuté. Mais avec cette règle, un générateur Python (anciens
-  schémas, placement à la main), écrit par Claude, s'exécutera hors sandbox sans que tu l'aies relu.
-- **Le navigateur ne répond pas** : `render.py` réessaie tout seul avec `--no-sandbox` (le sandbox
-  de Chrome peut entrer en conflit avec celui de Claude Code).
+| Architecture | Infra |
+|---|---|
+| <img src="docs/diagrams/exemple-architecture.png" alt="Un site et une appli appellent une API, qui écrit dans une base et une file" width="400"> | <img src="docs/diagrams/exemple-infra.png" alt="Un PC, une box, un serveur et un NAS, avec leurs liens LAN et VPN" width="400"> |
+| **Séquence** | **Cycle de vie** |
+| <img src="docs/diagrams/exemple-sequence.png" alt="Un utilisateur demande un lien de connexion, l'API garde un jeton et envoie l'e-mail" width="400"> | <img src="docs/diagrams/exemple-cycle.png" alt="Une commande passe de brouillon à livrée, avec une attente et une annulation" width="400"> |
+
+Et aussi : workflow (le schéma du haut), matrice actuel → cible, structure.
+
+## Si ça coince
+
+Le message d'erreur dit quoi faire, et Claude s'en occupe. S'il demande à lancer le rendu hors sandbox,
+accepte : le rendu ouvre un navigateur sur ton ordinateur.
+
+<details>
+<summary>Ne plus avoir à autoriser chaque rendu</summary>
+
+Ajoute `"Bash(python3 */drawthis/scripts/render.py *)"` à `permissions.allow` dans `~/.claude/settings.json`.
+La description d'un schéma est du texte, jamais exécuté. Mais un générateur Python (placement à la main), écrit
+par Claude, s'exécutera alors hors sandbox sans que tu l'aies relu.
+
+</details>
 
 ## Contribuer
 
-Voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Licence
-
-MIT, voir [`LICENSE`](LICENSE).
+Voir [`CONTRIBUTING.md`](CONTRIBUTING.md). Licence [MIT](LICENSE).
