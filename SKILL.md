@@ -61,7 +61,13 @@ Boucles, points de début et de fin, légende : automatiques.
 | `structure` | `zone` | de quoi c'est fait |
 | `matrice` | `gardé` `modifié` `nouveau` `retiré` | actuel → cible |
 
+**Aucun type ne répond à la question** (hiérarchie, planning, modèle de données, carte mentale, maquette) : ne pas forcer
+dans `architecture`. Le dire en une ligne, proposer le type le plus proche, un tableau ou un Mermaid, et attendre la
+réponse. « Dessine direct » → le type le plus proche, et le dire à la livraison.
+
 - Cadre (zone, machine, lieu), 2 niveaux au plus : `cadre srv = Serveur · Debian {` … `}` ; un lien peut viser un cadre.
+  Pour montrer à qui est chaque partie (équipes, organisations), ou sur demande : option `{par zone}` (`architecture`,
+  `infra`). Le script donne à chaque cadre une teinte, à ses blocs une teinte voisine : c'est voulu, n'écrire aucune couleur.
 - Attributs de bloc : `{prévu}` (pointillés), `{vert chiffré}` (badge de statut : couleur + texte),
   `{vert}` (couleur du bloc). Plusieurs : `{prévu, jaune à confirmer}`. Couleurs de bloc : gris, bleu, vert,
   jaune, rouge, violet, blanc.
@@ -70,7 +76,7 @@ Boucles, points de début et de fin, légende : automatiques.
 - Nom en légende, si celui déduit ne convient pas : `légende vert = libre` (bloc), `légende >bleu = câble`
   (trait plein), `légende ~orange = sauvegarde` (pointillés).
 - `note id = texte` ou `note id > bloc = texte` : post-it, pour un fait hors du flux ; à placer dans le plan. `sous-titre = …` : contexte, jamais une date.
-- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{sans légende}` (sur demande, et sans ligne `légende …`), `{date 19 déc. 2026}` ;
+- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{par zone}`, `{sans légende}` (sur demande, et sans ligne `légende …`), `{date 19 déc. 2026}` ;
   support : `{diapo}`, `{a4}` ou `{readme}`, le script vérifie alors la taille du texte affiché.
 - Charte du projet, si elle est déjà connue (demande, `CLAUDE.md`, fichier déjà lu) ; ne la chercher que si on la
   demande. Ligne `palette bleu=#3b5bdb violet=#0b7285`, pour `bleu`, `violet`, `vert`, `gris`, `orange` ; couleur
@@ -173,7 +179,7 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - Langue du schéma, la première qui répond : celle demandée ; celle que fixe le `CLAUDE.md` du projet (ne
   jamais l'y écrire soi-même) ; celle du document qui reçoit le schéma ; celle du README du projet ; sinon
   français. La langue de la conversation ne compte pas. En anglais : tous les textes, et l'option `{en}`.
-- Excalidraw toujours ; Mermaid seulement sur demande.
+- Excalidraw toujours ; Mermaid seulement sur demande, ou accepté faute de type.
 - Dans un repo : `docs/diagrams/<nom-court>.png`, rien d'autre. Hors repo : proposer un emplacement.
 
 ## Avant de dessiner

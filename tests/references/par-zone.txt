@@ -1,0 +1,22 @@
+architecture Éditeur de cartes : à qui est quoi {par zone}
+cadre vous = Chez vous {
+client script = Script | ligne de commande
+client agent = Agent IA
+}
+cadre editeur = Éditeur {
+service api = API
+cadre prive = Stockage {
+données cartes = Cartes
+}
+}
+cadre libre = Open source {
+service lib = Bibliothèque | React
+}
+script, agent > api : HTTPS
+api > cartes
+script ~> lib : intègre
+plan {
+agent   api  cartes
+script  api  cartes
+script  lib  .
+}

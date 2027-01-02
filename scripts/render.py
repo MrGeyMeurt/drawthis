@@ -41,7 +41,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import spec  # noqa: E402
-from kit import BRAND, COLORS, LINKS, SUBT, SUPPORTS, brand, cache_dir, crossing, far, text_width, themed  # noqa: E402
+from kit import BRAND, COLORS, LINKS, SUBT, SUPPORTS, ZONES, brand, cache_dir, crossing, far, text_width, themed  # noqa: E402
 
 EXCALIDRAW_VERSION = "0.18.0"
 STYLES = {"croquis": {"roughness": 1, "fontFamily": 5}, "classique": {"roughness": 0, "fontFamily": 6}}
@@ -58,6 +58,8 @@ PALETTE_BG = {"#e9ecef", "#ffffff", "#a5d8ff", "#ffec99", "#b2f2bb", "#d0bfff", 
               "#fff5f5", "#ffe3e3"}
 PALETTE_STROKE = {"#868e96", "#1e1e1e", "#1971c2", "#f08c00", "#2f9e44", "#6741d9", "#e03131", "#fab005",
                   "#495057", "#e8590c", "#ffffff", "transparent"}
+PALETTE_BG |= {bg for zone in ZONES for bg, _ in zone}
+PALETTE_STROKE |= {st for zone in ZONES for _, st in zone}
 SHAPES = {"rectangle", "ellipse", "diamond"}
 KNOWN_TYPES = SHAPES | {"text", "arrow", "line", "freedraw", "image", "frame"}
 MAX_NODES = 15

@@ -53,6 +53,13 @@ Fond du schéma : toujours blanc (jamais transparent).
 Type Structure seulement : teintes claires sans trait (kit `TINTS`), zone = teinte la plus claire,
 feuille = un cran plus soutenue, pour `gris`, `bleu`, `violet`, `jaune`, `vert`, `rouge`.
 
+**Couleurs par zone** (`{par zone}`, kit `ZONES`) : la couleur dit à qui est la partie, et non le rôle du bloc. Chaque cadre de
+premier niveau reçoit une famille, dans l'ordre : bleu, cyan, orange, violet, vert, jaune. Ses blocs prennent une teinte
+**voisine** de la sienne (moins de 60° d'écart : bleu et cyan, orange et rose), ses données une seconde ; des teintes opposées,
+comme des blocs bleus sur un fond jaune, jurent. Le bord du cadre est plus clair que celui des blocs, son nom est en noir.
+Externe et passerelle restent blancs, un manque reste rouge, un bloc hors cadre est gris. Le nom du cadre suffit : pas de rôle
+en légende. Ni ligne `palette`, ni blocs recolorés. Seulement si le schéma répond à « à qui c'est », ou sur demande.
+
 **Charte d'un projet** : `palette bleu=#3b5bdb violet=#0b7285` (kit `palette={"bleu": "#3b5bdb"}`) remplace `bleu`,
 `violet`, `vert`, `gris` ou `orange` partout : blocs, liens, zones, légende. Une couleur non citée reste d'origine, le rôle
 de chacune ne change pas. Le kit calcule le fond (une teinte claire où un sous-titre reste lisible) et fonce le trait
@@ -92,7 +99,7 @@ Conventions transverses :
 | déclencheur, début/fin de workflow | `ellipse` | taille du rectangle × 1,4 |
 | décision | `diamond` | taille du rectangle × 1,8 ; question courte avec « ? », `\n` si > 12 caractères |
 | base de données, disque | `cylinder` | rectangle + 32 de haut ; `dashed=True` pour un disque prévu |
-| zone, machine qui héberge, frontière | `container` (pointillés gris) | autour des blocs, marge 30-40, nom en haut à gauche (`label_pos=` pour un autre coin si une flèche passe dessus) ; 2 niveaux max |
+| zone, machine qui héberge, frontière | `container` (pointillés gris, ou colorés avec `{par zone}`) | autour des blocs, marge 30-40, nom en haut à gauche (`label_pos=` pour un autre coin si une flèche passe dessus) ; 2 niveaux max |
 | statut | `badge` | sous le bloc ; les cadres l'englobent |
 | remarque | `note` (post-it) | ligne de rappel pointillée vers le bloc concerné |
 | partie d'une structure | `zone` (teinte claire sans trait, titre 20, feuilles mono pleine largeur) | largeur commune `w=` par colonne ; feuille 44 de haut, plus haute pour un contenu lourd |

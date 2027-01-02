@@ -1,4 +1,5 @@
 """Tests de la description texte et du placement automatique, sans navigateur : python -m unittest discover tests"""
+import colorsys
 import os
 import random
 import re
@@ -245,6 +246,47 @@ class Palette(unittest.TestCase):
                                         ["palette sans effet : rien en violet dans ce schéma ; retirer la ligne"]),
                                        (seq, "bleu=#3b5bdb violet=#0b7285", [])):
             self.assertEqual(render.validate(self.brand(text, palette))[1], message)
+
+
+class ParZone(unittest.TestCase):
+    """{par zone} : la couleur dit à quel cadre est le bloc."""
+    TEXT = ("infra T {par zone}\ncadre a = Salon {\ncadre srv = Serveur {\nservice x = X {prévu}\n}\ndisque d = D\nmanque m = M\n}\n"
+            "cadre b = Bureau {\nservice y = Y\nservice z = Z {vert}\npasserelle p = P\n}\nappareil h = Hors cadre\nx > y\n"
+            "plan {\nx y p\nd z .\nm . h\n}")
+
+    def test_familles(self):
+        data = scene(self.TEXT)
+        (cadre, blocs, donnees), (cadre2, blocs2, _) = kit.ZONES[:2]
+        frames = [(e["backgroundColor"], e["strokeColor"]) for e in data["elements"] if e["type"] == "rectangle" and e["strokeStyle"] == "dashed" and e["width"] > 24 and not e["groupIds"]]
+        self.assertEqual(sorted(frames), sorted([cadre, cadre2, ("#ffffff", cadre[1])]))      # le cadre intérieur reste blanc
+        got = fills(data)
+        self.assertEqual([got[t] for t in "XDMYZP"], [blocs[0], donnees[0], kit.COLORS["rouge"][0], blocs2[0], kit.COLORS["vert"][0], "#ffffff"])
+        self.assertEqual(got["Hors cadre"], kit.COLORS["gris"][0])
+        self.assertEqual([t for t in texts(data) if t in ("service", "appareil", "passerelle")], [])      # pas de rôle en légende
+        self.assertIn("prévu", texts(data))
+        self.assertEqual(render.validate(data), ([], []))
+
+    def test_teintes_voisines_et_lisibles(self):
+        """Ce qui rend l'ensemble agréable : fond et blocs de teintes proches, bord du cadre plus clair, texte lisible."""
+        def hue(c):
+            return colorsys.rgb_to_hsv(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0] * 360
+        for (fill, edge), *inside in kit.ZONES:
+            self.assertGreaterEqual(kit.contrast(kit.INK, fill), 7)
+            for bg, line in inside:
+                gap = abs(hue(edge) - hue(line))
+                self.assertLess(min(gap, 360 - gap), 60, (edge, line))
+                self.assertLess(kit.contrast(edge, "#ffffff"), kit.contrast(line, "#ffffff"), (edge, line))
+                self.assertGreaterEqual(kit.contrast(kit.SUB, bg), 4.5, bg)
+
+    def test_refus(self):
+        many = "".join(f"cadre c{i} = C{i} {{\nservice s{i} = S\n}}\n" for i in range(7)) + "plan {\n" + " ".join(f"s{i}" for i in range(7)) + "\n}"
+        for text in (WORKFLOW.replace("cycle\n", "cycle {par zone}\n", 1), "architecture T {par zone}\nservice x = X\nplan {\nx\n}", "architecture T {par zone}\n" + many,
+                     self.TEXT.replace("\n", "\npalette bleu=#3b5bdb\n", 1), "séquence T {par zone}\nacteur u = U\ncomposant a = A\nu > a : x"):
+            with self.assertRaisesRegex(spec.SpecError, "par zone", msg=text):
+                spec.build(text)
+        with self.assertRaisesRegex(spec.SpecError, "ligne 2.*par zone"):
+            spec.build("architecture T\ncadre a = A {vert} {\nservice x = X\n}\nplan {\nx\n}")
+        self.assertIn("Config {prod}", texts(scene("architecture T\ncadre a = Config {prod} {\nservice x = X\n}\nplan {\nx\n}")))      # accolades dans un nom
 
 
 class Support(unittest.TestCase):

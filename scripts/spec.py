@@ -26,7 +26,7 @@ import re
 import unicodedata
 
 import layout
-from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, SUPPORTS, TITLE, Diagram, text_height, text_width, themed
+from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, SUPPORTS, TITLE, ZONES, Diagram, text_height, text_width, themed
 
 MIN_W = 120                   # largeur minimale d'un bloc : proche du texte même quand il est court (kit : 160)
 
@@ -54,7 +54,7 @@ ALIAS = {"declencheur": "debut", "start": "debut", "step": "etape", "decision": 
          "new": "nouveau", "removed": "retire", "composant": "service", "frame": "cadre", "group": "cadre",
          "cycle-de-vie": "cycle", "matrix": "matrice", "lifecycle": "cycle", "actor": "acteur", "ai": "ia"}
 ATTRS = {*COLORS, *LINKS, "prevu", "planned", "pointille", "dashed", "rect", "ellipse", "cylinder", "diamond"}
-OPTIONS = {"en", "fr", "classique", "croquis", "sans titre", "sans date", "sans legende", *SUPPORTS}      # et « date … » ; fr, croquis : par défaut
+OPTIONS = {"en", "fr", "classique", "croquis", "sans titre", "sans date", "sans legende", "par zone", *SUPPORTS}      # et « date … » ; fr, croquis : par défaut
 PLAIN = {"note", "legende", "legend", "sous-titre", "subtitle"}      # lignes sans attribut
 NO_BLOCK = {"structure": "une structure n'a ni bloc ni lien : « cadre Nom { », « zone couleur Nom = feuille ; … », « colonne Titre », « texte … »",
             "matrice": "une matrice n'a ni bloc ni lien : « gardé / modifié / nouveau / retiré Nom = actuel | détail > cible | détail »"}
@@ -109,7 +109,7 @@ def _options(attrs):
         elif key(o) in OPTIONS or key(o).startswith("date "):
             out.append(o)
         else:
-            raise SpecError(f"première ligne : option inconnue « {o} » (possibles : en, classique, sans titre, sans date, sans légende, date …, {', '.join(SUPPORTS)})")
+            raise SpecError(f"première ligne : option inconnue « {o} » (possibles : en, classique, sans titre, sans date, sans légende, par zone, date …, {', '.join(SUPPORTS)})")
     if len({*map(key, out)} & {*SUPPORTS}) > 1:
         raise SpecError("première ligne : un seul support par schéma, donc un PNG pour chacun")
     return out
@@ -130,7 +130,7 @@ def parse(text):
     if kind not in KINDS:
         raise SpecError(f"première ligne : « <type> Titre », type parmi {', '.join(KINDS)}")
     doc = {"kind": kind, "title": title.strip(), "opts": _options(opts), "sub": None, "nodes": [], "groups": {}, "links": [], "notes": [],
-           "legend": {}, "body": [], "cols": None, "plan": [], "palette": {}}
+           "legend": {}, "body": [], "cols": None, "plan": [], "palette": {}, "zones": {}}
     ids, stack = {}, []
 
     def fail(n, msg):
@@ -158,6 +158,8 @@ def parse(text):
             if word != "cadre" or kind in ("sequence", "matrice"):
                 fail(n, {"sequence": "dans une séquence, un bloc ouvrant s'écrit « loop condition { », « opt … { » ou « alt … { »",
                          "matrice": "une matrice n'a pas de cadre"}.get(kind, "un bloc ouvrant s'écrit « cadre Nom { »"))
+            if any(key(a.split()[0]) in ATTRS for a in _attrs(rest)[1]):
+                fail(n, "un cadre n'a pas d'attribut ; pour colorer les cadres : {par zone} sur la première ligne")
             gid, eq, name = rest.partition("=")
             gid, name = (gid.strip(), name.strip()) if eq else (rest.strip(), rest.strip())
             if gid in ids:
@@ -268,6 +270,13 @@ def parse(text):
     for _, target, _ in doc["notes"]:
         if target is not None and target not in ids:
             raise SpecError(f"note : « {target} » n'est pas déclaré")
+    if "par zone" in map(key, doc["opts"]):
+        zones = [g for g, v in doc["groups"].items() if not v["parents"]]
+        if kind not in ("architecture", "infra") or not 1 <= len(zones) <= len(ZONES):
+            raise SpecError(f"{{par zone}} : dans une architecture ou une infra, avec 1 à {len(ZONES)} cadres de premier niveau")
+        if doc["palette"]:
+            raise SpecError("{par zone} a ses propres couleurs : retirer l'option ou la ligne « palette »")
+        doc["zones"] = {g: i for i, g in enumerate(zones)}
     return doc
 
 
@@ -413,6 +422,8 @@ def _graph(doc):
             items.append(layout.Item(n["id"], s, s, "dot", (), n["role"]))
             continue
         n["color"], n["shape"] = _color(kind, n["role"]), ROLES[n["role"]][1]
+        if doc["zones"] and n["color"] not in ("blanc", "rouge"):      # externe et manque gardent leur sens ; hors cadre : neutre
+            n["color"] = f"·{'données' if n['shape'] == 'cylinder' else 'blocs'} {doc['zones'][n['group'][0]]}" if n["group"] else "gris"
         for a in n["attrs"]:
             first, _, rest = a.partition(" ")
             if key(a) in ("prevu", "planned"):
@@ -480,6 +491,7 @@ def _style(kind, l, back, en):
 
 def _draw(doc, nodes, links, lks, plan):
     d = _diagram(doc)
+    d.colors = {**d.colors, **{f"·{what} {i}": ZONES[i][j] for i in doc["zones"].values() for j, what in ((1, "blocs"), (2, "données"))}}
     en = d.lang == "en"
     lines = [(k, *plan.own(k)) for k in range(len(links)) if k in plan.points]
     segs = [(k, s) for k, p, *_ in lines for s in zip(p, p[1:])]
@@ -490,7 +502,12 @@ def _draw(doc, nodes, links, lks, plan):
         name, w, h = doc["groups"][g]["name"], text_width(doc["groups"][g]["name"], SUBT), text_height("x", SUBT)
         spots = {pos: (x0 + 16 if sx < 0 else x1 - 16 - w, y0 + 12) for pos, (sx, sy) in CORNERS.items() if sy < 0}
         pos = next((p for p, (x, y) in spots.items() if not any(_touch(s, (x, y, x + w, y + h)) for _, s in segs)), "top-left")
-        placed[g] = d.container(name, box=(x0, y0, x1 - x0, y1 - y0), label_pos=pos, fill=TINT[len(plan.groups[g][1]) % 2])
+        parents = doc["groups"][g]["parents"]
+        look = {"fill": TINT[len(parents) % 2]}
+        if doc["zones"]:                             # nom en noir : illisible dans la couleur du bord, en jaune surtout
+            fill, edge = ZONES[doc["zones"][(*parents, g)[0]]][0]
+            look = {"fill": look["fill"] if parents else fill, "color": edge, "label_color": INK}
+        placed[g] = d.container(name, box=(x0, y0, x1 - x0, y1 - y0), label_pos=pos, **look)
         heads.append((*spots[pos], spots[pos][0] + w, spots[pos][1] + h))
         borders += [((x0, y0), (x1, y0)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1)), ((x1, y0), (x1, y1))]
     solid = []
@@ -529,6 +546,8 @@ def _draw(doc, nodes, links, lks, plan):
     real = [n for n in nodes if not n["role"].startswith("·")]
     roles = ["erreur" if n["role"] == "fin" and n["color"] == "rouge" else n["role"] for n in real]
     planned = next((n["color"] for n in real if n.get("planned") and not n["badge"]), None)
+    if doc["zones"]:                                 # la couleur dit la zone, nommée sur son cadre : pas de rôle en légende
+        roles = []
     _legend(d, doc, roles, styles, [n["color"] for n in real], not any(s[:2] == ("gris", True) for s in styles) and planned)
     return d
 

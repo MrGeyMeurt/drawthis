@@ -16,7 +16,7 @@ d = Diagram("Titre", lang="fr"|"en", style="croquis", subtitle=None, date=None, 
 n = d.block(titre, sous_titre, couleur, cx, cy, shape="rect"|"ellipse"|"diamond"|"cylinder",
             dashed=False, w=None, h=None)           # placé par son CENTRE, taille calculée
 Diagram.size_for(titre, sous_titre, shape)           # (w, h) avant placement, pour aligner
-d.container(nom, [blocs ou cadres], pad=30, mono=False, label_pos="top-left")   # cadre pointillé autour des blocs (+ badges) ; nom : top|bottom-left|right
+d.container(nom, [blocs ou cadres], pad=30, mono=False, label_pos="top-left")   # cadre pointillé autour des blocs (+ badges) ; nom : top|bottom-left|right ; color=, fill=, label_color= : bord, fond, nom
 d.badge(bloc, texte, couleur)                        # statut sous un bloc
 d.note(texte, x, y) ; d.leader((x1, y1), (x2, y2))   # post-it + ligne de rappel
 d.point(bloc, "bottom-right")                         # point du bord (coin ou côté), pour leader ou arrow

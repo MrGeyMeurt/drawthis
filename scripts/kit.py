@@ -41,6 +41,15 @@ TINTS = {  # type « Structure » : nom : (zone, feuille), teintes claires sans 
     "gris": ("#f8f9fa", "#e9ecef"), "bleu": ("#e7f5ff", "#d0ebff"), "violet": ("#f3f0ff", "#e5dbff"),
     "jaune": ("#fff9db", "#fff3bf"), "vert": ("#ebfbee", "#d3f9d8"), "rouge": ("#fff5f5", "#ffe3e3"),
 }
+ZONES = [  # option {par zone}, dans l'ordre des cadres : (fond, bord) du cadre, de ses blocs, de ses données.
+    # Teintes voisines de celle du cadre (moins de 60° d'écart) : opposées, elles jurent. Bord du cadre plus clair que celui des blocs.
+    (("#e7f5ff", "#228be6"), ("#99e9f2", "#0c8599"), ("#bac8ff", "#3b5bdb")),      # bleu : cyan, indigo
+    (("#e3fafc", "#15aabf"), ("#a5d8ff", "#1971c2"), ("#b2f2bb", "#2f9e44")),      # cyan : bleu, vert
+    (("#fff4e6", "#fd7e14"), ("#fcc2d7", "#c2255c"), ("#ffd8a8", "#e8590c")),      # orange : rose, orange
+    (("#f3f0ff", "#7950f2"), ("#eebefa", "#9c36b5"), ("#bac8ff", "#3b5bdb")),      # violet : mauve, indigo
+    (("#ebfbee", "#40c057"), ("#96f2d7", "#099268"), ("#d8f5a2", "#66a80f")),      # vert : sarcelle, citron
+    (("#fff9db", "#fab005"), ("#ffd8a8", "#e8590c"), ("#ffec99", "#f08c00")),      # jaune : orange, jaune
+]
 LINKS = {"noir": INK, "gris": FRAME, "bleu": "#1971c2", "orange": "#e8590c", "rouge": "#e03131", "vert": "#2f9e44"}
 FONT = 5            # Excalifont ; le style (croquis/classique) est appliqué par render.py
 MONO = 3            # Cascadia : identifiants techniques, gardée quel que soit le style
@@ -293,11 +302,12 @@ class Diagram:
         return Node(el["id"], shape, x, y, w, h)
 
     def container(self, label, nodes=None, box=None, pad=30, head=44, color=FRAME, mono=False,
-                  label_pos="top-left", fill="transparent") -> Node:
+                  label_pos="top-left", fill="transparent", label_color=None) -> Node:
         """Cadre en pointillés autour de `nodes` (marges auto) ou de `box`=(x, y, w, h).
         mono=True : nom en chasse fixe (type Structure).
         label_pos : coin du nom, top-left | top-right | bottom-left | bottom-right.
-        fill : teinte de fond ; le cadre doit alors être dessiné avant ses blocs."""
+        fill : teinte de fond ; le cadre doit alors être dessiné avant ses blocs.
+        label_color : couleur du nom, celle du bord par défaut."""
         if label_pos not in CORNERS:
             raise ValueError(f"label_pos inconnu : {label_pos} (choix : {', '.join(CORNERS)})")
         sx, sy = CORNERS[label_pos]
@@ -313,7 +323,7 @@ class Diagram:
         el = self._el("rectangle", x, y, w, h, strokeColor=color, strokeStyle="dashed", strokeWidth=1,
                       backgroundColor=fill, roundness={"type": 3})
         self.text(label, x + 16 if sx < 0 else x + w - 16 - lw, y + 12 if sy < 0 else y + h - 12 - text_height(label, SUBT),
-                  SUBT, color, align="left", mono=mono)
+                  SUBT, label_color or color, align="left", mono=mono)
         return Node(el["id"], "container", x, y, w, h)
 
     def zone(self, title, color, items, cx, top, w=None, gap=10) -> Node:
