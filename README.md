@@ -20,7 +20,7 @@ Le rendu a besoin d'Internet.
 Avec un autre agent (Codex, Cursor, Gemini CLI…) : `npx skills add MrGeyMeurt/drawthis`. Surtout testé avec Claude Code.
 
 <details>
-<summary>Recevoir les mises à jour</summary>
+<summary>Mises à jour</summary>
 
 Dans `/plugin`, onglet **Marketplaces**, `drawthis`, choisis **Enable auto-update**. Ou à la main :
 
@@ -41,7 +41,6 @@ Demande avec tes mots, ou tape `/drawthis` :
 | Savoir quoi montrer | « quels schémas seraient utiles ici ? » |
 | Cadrer une idée avant de coder | « planifions la feature X avec un workflow » |
 | Mettre à jour | « mets à jour le schéma stockage : ajoute le NAS » |
-| Un format précis | « pour une diapo », « pour un README », « pour un document A4 » |
 | Un autre style | « aux couleurs du projet », « en classique », « en anglais » |
 
 Le PNG arrive dans `docs/diagrams/`. Ouvre-le sur [excalidraw.com](https://excalidraw.com) pour le retoucher
@@ -58,13 +57,13 @@ toi-même. Il contient sa source : ne le compresse pas si tu veux pouvoir le met
 
 Et aussi : workflow (le schéma du haut), matrice actuel → cible, structure.
 
-## Si ça coince
+## Dépannage
 
 Le message d'erreur dit quoi faire, et Claude s'en occupe. S'il demande à lancer le rendu hors sandbox,
 accepte : le rendu ouvre un navigateur sur ton ordinateur.
 
 <details>
-<summary>Ne plus avoir à autoriser chaque rendu</summary>
+<summary>Autorisation permanente</summary>
 
 Ajoute `"Bash(python3 */drawthis/scripts/render.py *)"` à `permissions.allow` dans `~/.claude/settings.json`.
 La description d'un schéma est du texte, jamais exécuté. Mais un générateur Python (placement à la main), écrit
