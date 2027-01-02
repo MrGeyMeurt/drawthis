@@ -73,7 +73,7 @@ Boucles, points de début et de fin, légende : automatiques.
 - Nom en légende, si celui déduit ne convient pas : `légende vert = libre` (bloc), `légende >bleu = câble`
   (trait plein), `légende ~orange = sauvegarde` (pointillés).
 - `note id = texte` ou `note id > bloc = texte` : post-it, pour un fait hors du flux ; à placer dans le plan. `sous-titre = …` : contexte, jamais une date.
-- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{date 19 déc. 2026}`.
+- Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{sans légende}` (sur demande, et sans ligne `légende …`), `{date 19 déc. 2026}`.
 
 ## Composer le plan
 

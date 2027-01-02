@@ -30,7 +30,8 @@ couleurs : ce fichier dit **quoi choisir**. `render.py --check` signale les coul
   « Weather sensors ». Pas de « How… », « What… », « …, and what… ». Sans
   cartouche (`header=False`, qui retire titre, sous-titre et date) quand le PNG est intégré à un
   README ou à une doc qui porte déjà le titre. `date=False` retire seulement la date (rendu final).
-  **Légende**, centrée sous le contenu, dès qu'il y a plus de 3 couleurs ou des pointillés.
+  **Légende**, centrée sous le contenu, dès qu'il y a plus de 3 couleurs ou des pointillés ;
+  `{sans légende}` la retire, sur demande.
 
 ## Palette
 
