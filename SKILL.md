@@ -84,7 +84,7 @@ réponse. « Dessine direct » → le type le plus proche, et le dire à la livr
 ## Composer le plan
 
 Obligatoire pour `workflow`, `architecture`, `infra` et `cycle` : une grille, un mot = un bloc, `.` = case
-vide. Exemple, pour une architecture :
+vide. Exemple :
 
 ```
 architecture Suivi de colis
@@ -115,7 +115,8 @@ appli  api  file    .
    la première rangée, de gauche à droite, puis descendre depuis la dernière.
 2. **Liés = voisins**, sur la même rangée ou la même colonne, sans bloc entre eux : la flèche est
    droite. Chercher la grille où le plus de liens sont droits et où aucun ne se croise.
-3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée), les uns sous les autres.
+3. **Pairs alignés** : les blocs de même rôle dans une même colonne (ou rangée) ; les
+   externes sur la rangée du dessous plutôt qu'en 5e colonne.
 4. **Bloc partagé étendu** : son mot répété en face de chacun de ses voisins (`api` ci-dessus, un
    broker, une base lue par trois services). Les cases répétées forment un rectangle. Un bloc qui n'a
    qu'un voisin de ce côté garde une seule case ; un `choix`, un `début`, une `fin`, toujours. Une file qui mène à un cadre se répète tout entière
@@ -124,7 +125,7 @@ appli  api  file    .
    plus près de l'endroit où elle rejoint le flux. Deux boucles ou plus : de côtés différents.
 6. **Cadre** = rectangle de cases sans aucun étranger dedans ; ce qui est dehors se range sur les bords,
    en face du bloc auquel il est lié.
-7. **Compact** : environ deux fois plus large que haut, pour se lire en plein écran ; pas de rangée pour un seul bloc
+7. **Compact** : environ deux fois plus large que haut ; pas de rangée pour un seul bloc
    isolé s'il tient ailleurs, grands trous à combler. Sans liens (inventaire) : grille pleine, dans l'ordre de lecture.
 
 ## Autres types
@@ -160,7 +161,8 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
 - Une décision = un `choix` (« Stock suffisant ? »), jamais un post-it. Une routine réutilisée = un
   seul bloc, plusieurs flèches entrantes.
 - Libellés de lien seulement s'ils apportent quelque chose : oui / non, rythme, protocole, ou ce qui passe en
-  2 à 4 mots (« envoie l'audio », plus clair que « HTTP »). Dans un `cycle`, chaque transition dit son déclencheur.
+  2 à 4 mots (« envoie l'audio », plus clair que « HTTP ») ; d'un même service, sur toutes les flèches ou aucune.
+  Dans un `cycle`, chaque transition dit son déclencheur.
   Un fait s'écrit une fois : sur la flèche (« après 14 jours ») ou dans le bloc, pas les deux.
 - Une couleur de lien = un sens, le même partout : tous les câbles pareils, l'alimentation dans une autre couleur.
 - Bus d'événements, broker : `service` ; `données` pour ce qui conserve (base, fichiers, file, cache).
