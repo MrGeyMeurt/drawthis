@@ -52,7 +52,9 @@ toi-même. Il contient sa source : ne le compresse pas si tu veux pouvoir le met
 | Architecture | Infra |
 |---|---|
 | <img src="docs/diagrams/exemple-architecture.png" alt="Un site et une appli appellent une API, qui écrit dans une base et une file" width="400"> | <img src="docs/diagrams/exemple-infra.png" alt="Un PC, une box, un serveur et un NAS, avec leurs liens LAN et VPN" width="400"> |
-| **Séquence** | **Cycle de vie** |
+
+| Séquence | Cycle de vie |
+|---|---|
 | <img src="docs/diagrams/exemple-sequence.png" alt="Un utilisateur demande un lien de connexion, l'API garde un jeton et envoie l'e-mail" width="400"> | <img src="docs/diagrams/exemple-cycle.png" alt="Une commande passe de brouillon à livrée, avec une attente et une annulation" width="400"> |
 
 Et aussi : workflow (le schéma du haut), matrice actuel → cible, structure.
