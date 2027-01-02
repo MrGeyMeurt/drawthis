@@ -4,12 +4,14 @@ import random
 import re
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 os.environ["DRAWTHIS_CACHE"] = str(ROOT / "tests" / "absent")   # largeurs livrées, pas celles de la machine
 
+import kit  # noqa: E402
 import render  # noqa: E402
 import spec  # noqa: E402
 
@@ -121,6 +123,111 @@ class Charte(unittest.TestCase):
             self.assertNotIn(name, texts(data))
             self.assertTrue(texts(data)[-1].startswith("Mis à jour le "))
             self.assertEqual(render.validate(data), ([], []))
+
+
+class Palette(unittest.TestCase):
+    """Couleurs d'une charte à la place de celles d'origine."""
+    ERREUR = WORKFLOW.replace("fin fini = Terminé", "fin fini = Terminé\nerreur ko = Panne").replace("recup  .", "recup  ko").replace(
+        "pause > recup : non", "pause > recup : non\nrecup > ko")
+    ARCHI = "architecture T\nclient c = Client\nservice a = API\ndonnées d = Base\nc > a > d\nplan {\nc a d\n}"
+
+    def brand(self, text, palette):
+        return scene(text.replace("\n", f"\npalette {palette}\n", 1))
+
+    def test_blocs_liens_et_zones_recolores(self):
+        data = self.brand(WORKFLOW, "bleu=#3b5bdb")
+        fond, trait, zone, leaf = kit.brand("#3b5bdb")
+        self.assertEqual(fills(data)["Récupération"], fond)
+        self.assertEqual(fills(data)["Terminé"], "#b2f2bb")                   # non cité : couleur d'origine
+        self.assertEqual([e["strokeColor"] for e in data["elements"] if e.get("text") == "suivante"], [trait])     # libellé de la boucle
+        self.assertEqual(render.validate(data), ([], []))
+        st = self.brand("structure T\ncadre c {\nzone bleu A = a\n}", "bleu=#3b5bdb")
+        self.assertLessEqual({zone, leaf}, {e["backgroundColor"] for e in st["elements"]})
+        self.assertEqual(render.validate(st), ([], []))
+
+    def test_chaque_nom_et_sa_legende(self):
+        """Les 5 noms remplaçables changent le dessin et la légende avec lui."""
+        text = "infra T\nservice a = A {bleu}\nservice b = B {violet}\nservice c = C {vert}\nservice d = D {gris}\na > b : VPN {orange}\n" + "".join(f"légende {c} = {c}\n" for c in ("bleu", "violet", "vert", "gris")) + "plan {\na b\nc d\n}"
+        codes = {"bleu": "#0b7285", "violet": "#c2255c", "vert": "#5c940d", "gris": "#7c5e3c", "orange": "#5f3dc4"}
+        els = self.brand(text, " ".join(f"{n}={c}" for n, c in codes.items()))["elements"]
+        squares = [e["backgroundColor"] for e in els if e["type"] == "rectangle" and e["width"] == e["height"] == 24]
+        self.assertEqual(sorted(squares), sorted(kit.brand(codes[n])[0] for n in ("bleu", "violet", "vert", "gris")))
+        line = kit.brand(codes["orange"])[1]
+        self.assertEqual({e["type"] for e in els if e["strokeColor"] == line}, {"arrow", "line", "text"})      # lien, légende, libellé
+
+    def test_ligne_retiree_schema_d_origine(self):
+        self.assertNotEqual(self.brand(WORKFLOW, "bleu=#3b5bdb vert=#0b7285"), scene(WORKFLOW))
+        self.assertEqual(scene(WORKFLOW.replace("\n", "\n\n", 1)), scene(WORKFLOW))
+        self.assertEqual(self.brand(WORKFLOW, ""), scene(WORKFLOW))              # dernière couleur retirée de la ligne
+
+    def test_refus(self):
+        for palette in ("rouge=#3b5bdb", "jaune=#3b5bdb", "noir=#3b5bdb", "rose=#c2255c", "bleu=#3b5", "bleu=indigo", "bleu=", "vert=#0b7285 {bleu}="):
+            with self.assertRaises(spec.SpecError, msg=palette) as c:
+                self.brand(WORKFLOW, palette.removesuffix("="))
+            self.assertIn(f"ligne 2 : palette : « {palette.split()[-1]}", str(c.exception))
+        with self.assertRaisesRegex(spec.SpecError, "ligne 2 : « bleu » déjà dans la palette"):
+            self.brand(WORKFLOW, "bleu=#3b5bdb bleu=#0b7285")
+        with self.assertRaises(ValueError):                                      # pareil depuis un générateur Python
+            kit.Diagram("T", palette={"rouge": "#3b5bdb"})
+
+    def test_ancien_generateur_qui_ajoute_une_couleur(self):
+        d = kit.Diagram("T")
+        with unittest.mock.patch.dict(kit.COLORS, rose=("#fcc2d7", "#c2255c")):
+            self.assertEqual(d.block("A", None, "rose", 0, 0).cx, 0)
+
+    def test_bloc_nomme_palette(self):
+        """Un lien depuis un bloc de ce nom reste un lien."""
+        for link in ("palette > a : pèse {bleu}", "palette ~> a", "palette -- a", "palette, a > b"):
+            data = scene(f"infra T\nappareil palette = Palette\nservice a = A\nservice b = B\n{link}\nplan {{\npalette a b\n}}")
+            self.assertTrue([e for e in data["elements"] if e["type"] == "arrow"], link)
+
+    def test_toujours_lisible(self):
+        """Du noir au jaune vif : sous-titre lisible sur le fond, trait et libellé lisibles sur blanc."""
+        for c in "#000000 #ffffff #0a1a2f #1a1a1a #3b5bdb #0b7285 #c2255c #d50032 #ff6f61 #ff7a00 #ffd400 #4fc3f7 #00875a #cfe8ff #5e35b1 #b8860b".split():
+            fond, trait, zone, leaf = kit.brand(c)
+            for bg in (fond, zone, leaf):
+                self.assertGreaterEqual(kit.contrast(kit.SUB, bg), 4.5, c)
+            self.assertGreaterEqual(kit.contrast(trait, "#ffffff"), 3, c)
+
+    def test_badge_vert_garde_son_sens(self):
+        f = fills(self.brand("infra H\nservice a = A {vert chiffré}\nappareil b = B {vert}\nplan {\na b\n}", "vert=#c2255c violet=#0b7285"))
+        self.assertEqual((f["chiffré"], f["B"]), ("#b2f2bb", kit.brand("#c2255c")[0]))
+
+    def test_couleurs_trop_proches_seulement_si_les_deux_sont_la(self):
+        near = lambda text, palette: [w for w in render.validate(self.brand(text, palette))[1] if "trop proches" in w]
+        self.assertEqual(near(self.ERREUR, "bleu=#d50032"), ["couleurs trop proches : blocs bleu et rouge ; retirer bleu de la palette"])
+        self.assertEqual(near(self.ARCHI, "bleu=#d50032"), [])                   # ni erreur ni décision
+        self.assertIn("bleu et violet", near(self.ARCHI, "bleu=#0a66c2 violet=#1e88e5")[0])
+        self.assertIn("bleu et vert", near(WORKFLOW, "bleu=#00875a")[0])
+        self.assertEqual(near(WORKFLOW, "bleu=#0b7285"), [])                     # sarcelle et vert se distinguent
+        badge = "infra H\nservice a = A {%s}\nappareil b = B\na > b\nplan {\na b\n}"
+        self.assertIn("rouge et violet", near(badge % "rouge non chiffré", "violet=#d50032")[0])
+        self.assertEqual(near(badge % "vert chiffré", "violet=#00875a"), [])     # un badge vert reste un bon point
+        nets = "infra H\nappareil a = A\nservice b = B\nservice c = C\na > b : VPN {bleu}\na > c : LAN {orange}\nplan {\na b\n. c\n}"
+        self.assertIn("liens bleu et orange", near(nets, "bleu=#0a66c2 orange=#0b6bcb")[0])
+        self.assertIn("liens bleu et noir", near(nets.replace("{orange}", ""), "bleu=#0a1a2f")[0])
+        self.assertEqual(near(WORKFLOW, "bleu=#0a1a2f"), [])                     # la boucle est en pointillés, les autres liens non
+        self.assertIn("bleu et violet", near(self.ARCHI, "bleu=#3b5bdb violet=#748ffc")[0])      # traits différents, fonds pareils
+        parts = "structure T\ncadre c {\nzone bleu A = a\nzone violet B = b\n}"
+        self.assertIn("zones bleu et violet", near(parts, "bleu=#5e35b1 violet=#b39ddb")[0])
+        self.assertIn("zones bleu et gris", near(parts.replace("violet", "gris"), "bleu=#0f172a")[0])
+        self.assertEqual(near(parts.replace("violet", "gris"), "bleu=#5e35b1"), [])
+        self.assertIn("bleu et rouge", near("infra T\nservice a = A {bleu en service}\nservice b = B {rouge en panne}\na > b\nplan {\na b\n}", "bleu=#d50032")[0])
+        one = "infra T\nappareil a = A\nservice b = B\na > b\nplan {\na b\n}"
+        self.assertEqual(near(one, "bleu=#3b5bdb violet=#3b5bdb"), [])           # même code, mais pas de bleu ici
+        self.assertEqual(near(WORKFLOW, "bleu=#e8590c"), [])                     # l'orange des liens, mais pas de lien orange
+        every = "infra T\n" + "\n".join(f"service {c} = {c} {{{c}}}" for c in ("gris", "blanc", "bleu", "violet", "jaune", "vert", "rouge"))
+        every += "\ngris > blanc\nblanc > bleu {bleu}\nbleu > violet {orange}\njaune > vert {rouge}\nvert > rouge {vert}\nplan {\ngris blanc bleu violet\njaune vert rouge .\n}"
+        self.assertEqual(near(every, "orange=#e8590c"), [])                      # aucune paire d'origine n'est signalée
+
+    def test_palette_sans_effet(self):
+        """Une charte qui ne change rien se dit, avec la couleur où la mettre."""
+        seq = "séquence T\nacteur u = U\ncomposant a = A\nstockage b = B\nu > a : x\na > b : y"
+        for text, palette, message in ((seq, "bleu=#3b5bdb", ["palette sans effet : rien en bleu dans ce schéma ; mettre la charte sur violet"]),
+                                       (seq.replace("\nstockage b = B", "").replace("\na > b : y", ""), "violet=#3b5bdb",
+                                        ["palette sans effet : rien en violet dans ce schéma ; retirer la ligne"]),
+                                       (seq, "bleu=#3b5bdb violet=#0b7285", [])):
+            self.assertEqual(render.validate(self.brand(text, palette))[1], message)
 
 
 class Support(unittest.TestCase):

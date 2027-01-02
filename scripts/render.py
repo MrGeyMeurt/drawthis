@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import itertools
 import json
 import math
 import os
@@ -40,7 +41,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import spec  # noqa: E402
-from kit import SUBT, SUPPORTS, cache_dir, crossing, text_width  # noqa: E402
+from kit import BRAND, COLORS, LINKS, SUBT, SUPPORTS, brand, cache_dir, crossing, far, text_width, themed  # noqa: E402
 
 EXCALIDRAW_VERSION = "0.18.0"
 STYLES = {"croquis": {"roughness": 1, "fontFamily": 5}, "classique": {"roughness": 0, "fontFamily": 6}}
@@ -60,6 +61,7 @@ PALETTE_STROKE = {"#868e96", "#1e1e1e", "#1971c2", "#f08c00", "#2f9e44", "#6741d
 SHAPES = {"rectangle", "ellipse", "diamond"}
 KNOWN_TYPES = SHAPES | {"text", "arrow", "line", "freedraw", "image", "frame"}
 MAX_NODES = 15
+SAME = 0.02         # écart perçu (kit far) sous lequel deux fonds se confondent, jugé à l'œil
 
 
 def die(msg):
@@ -113,6 +115,27 @@ def core(e):
     return x0 + mx, y0 + my, x1 - mx, y1 - my
 
 
+def palette_warnings(palette, used):
+    """Charte sans effet, ou qui rend deux couleurs du schéma plus proches que les deux plus proches d'origine."""
+    colors, tints, links = themed(palette)
+    seen = {name for _, name in used}
+    if not seen & palette.keys():
+        free = [name for name in BRAND if name in seen]
+        return [f"palette sans effet : rien en {' ni en '.join(palette)} dans ce schéma ; "
+                + (f"mettre la charte sur {' ou '.join(free)}" if free else "retirer la ligne")]
+
+    def near(kind, a, b):
+        if kind == "blocs":
+            return far(colors[a][0], colors[b][0]) < SAME or all(
+                far(x, y) < far(u, v) for x, y, u, v in zip(colors[a], colors[b], COLORS["bleu"], COLORS["violet"]))
+        if kind == "zones":      # pas de trait ; la feuille est plus soutenue que la zone
+            return far(tints[a][1], tints[b][1]) < SAME
+        return far(links[a], links[b]) < far(LINKS["orange"], LINKS["rouge"])
+    return [f"couleurs trop proches : {kind} {a} et {b} ; retirer {' ou '.join(n for n in (a, b) if n in palette)} de la palette"
+            for (kind, a), (other, b) in itertools.combinations(used, 2)
+            if kind == other and palette.keys() & {a, b} and near(kind, a, b)]
+
+
 def validate(data, padding=40):
     errors, warnings = [], []
     els = [e for e in data["elements"] if not e.get("isDeleted")]
@@ -128,11 +151,13 @@ def validate(data, padding=40):
             warnings.append(f"type inhabituel '{e.get('type')}' ({e.get('id')})")
     if errors:
         return errors, warnings
+    palette = data.get("x-diagram", {}).get("palette") or {}
+    own = {c for code in palette.values() for c in brand(code)}
     for e in els:
         bg, st = e.get("backgroundColor"), e.get("strokeColor")
-        if bg and bg.lower() not in PALETTE_BG:
+        if bg and bg.lower() not in PALETTE_BG | own:
             warnings.append(f"couleur de fond hors charte {bg} ({e['id']})")
-        if st and st.lower() not in PALETTE_STROKE:
+        if st and st.lower() not in PALETTE_STROKE | own:
             warnings.append(f"couleur de trait hors charte {st} ({e['id']})")
         if e["type"] == "text":
             if not str(e.get("text", "")).strip():
@@ -146,6 +171,8 @@ def validate(data, padding=40):
                 b = e.get(side)
                 if b and b.get("elementId") not in ids:
                     errors.append(f"{side} de {e['id']} vers un élément absent")
+    if palette:
+        warnings += palette_warnings(palette, data["x-diagram"].get("used", []))
     support = data.get("x-diagram", {}).get("support")
     if support:
         width, height, least, unit = SUPPORTS[support]

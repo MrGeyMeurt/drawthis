@@ -37,8 +37,8 @@ jour à la main :
 
 Demande-le simplement à Claude : « dessine l'archi de ce projet », « quels schémas seraient utiles
 ici, pour moi ou pour les partager ? », « planifions la feature X avec un workflow », « mets à jour
-le schéma stockage : ajoute le NAS », « en classique », « en anglais », « pour une diapo », ou tape
-`/drawthis`.
+le schéma stockage : ajoute le NAS », « en classique », « en anglais », « pour une diapo »,
+« aux couleurs du projet », ou tape `/drawthis`.
 
 Les textes du schéma suivent la langue des documents du projet (français s'il n'y en a pas). « En anglais »
 ou « en français » dans ta demande l'emporte toujours.

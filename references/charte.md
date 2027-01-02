@@ -53,6 +53,13 @@ Fond du schéma : toujours blanc (jamais transparent).
 Type Structure seulement : teintes claires sans trait (kit `TINTS`), zone = teinte la plus claire,
 feuille = un cran plus soutenue, pour `gris`, `bleu`, `violet`, `jaune`, `vert`, `rouge`.
 
+**Charte d'un projet** : `palette bleu=#3b5bdb violet=#0b7285` (kit `palette={"bleu": "#3b5bdb"}`) remplace `bleu`,
+`violet`, `vert`, `gris` ou `orange` partout : blocs, liens, zones, légende. Une couleur non citée reste d'origine, le rôle
+de chacune ne change pas. Le kit calcule le fond (une teinte claire où un sous-titre reste lisible) et fonce le trait
+juste assez pour qu'il se lise sur blanc. Ne changent jamais : `rouge` et `jaune`, qui alertent ; `blanc` et le texte
+des blocs ; le `vert` d'un badge de statut. `render.py` prévient si la charte ne change rien au schéma, ou si elle rend
+deux de ses couleurs trop proches (plus que le bleu et le violet d'origine) : en retirer une de la palette.
+
 ## Couleurs par type de schéma
 
 | Type | Couleurs |

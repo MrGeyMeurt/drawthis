@@ -75,6 +75,11 @@ Boucles, points de début et de fin, légende : automatiques.
 - `note id = texte` ou `note id > bloc = texte` : post-it, pour un fait hors du flux ; à placer dans le plan. `sous-titre = …` : contexte, jamais une date.
 - Options : `{en}`, `{classique}` (trait net), `{sans titre}`, `{sans date}`, `{sans légende}` (sur demande, et sans ligne `légende …`), `{date 19 déc. 2026}` ;
   support : `{diapo}`, `{a4}` ou `{readme}`, le script vérifie alors la taille du texte affiché.
+- Charte du projet, si elle est déjà connue (demande, `CLAUDE.md`, fichier déjà lu) ; ne la chercher que si on la
+  demande. Ligne `palette bleu=#3b5bdb violet=#0b7285`, pour `bleu`, `violet`, `vert`, `gris`, `orange` ; couleur
+  principale sur `bleu` (sur `violet` dans une `infra` ou une `séquence`). Pas de palette pour un thème par défaut
+  (Tailwind, shadcn) ni pour un schéma qui couvre plusieurs apps. `ATTENTION : couleurs trop proches` → retirer de la
+  ligne la couleur indiquée.
 
 ## Composer le plan
 
@@ -189,13 +194,14 @@ Structure : `colonne Titre` pour comparer côte à côte, feuilles séparées pa
   comme ci-dessus : ajouter un bloc = remplacer une ligne par elle-même suivie des nouvelles, et lui
   donner une case du plan. Source en
   Python (`from kit import`, anciens schémas) : pareil, positions calculées à la main ; API :
-  `references/format-excalidraw.md`. Garder langue, style et format, sans ajouter de support.
+  `references/format-excalidraw.md`. Garder langue, style et format, sans ajouter ni support ni palette.
 
 ## Livrer
 
 Deux lignes au plus : « Schéma prêt » + chemin ; dans un repo, proposer l'intégration (jamais d'office).
-Ajouter seulement ce qui a été laissé hors du schéma (dont une légende retirée) ou un défaut restant. Ne pas décrire le schéma,
-sauf si une analyse est demandée.
+Ajouter seulement ce qui a été laissé hors du schéma (dont une légende retirée), la charte appliquée et d'où elle
+vient (avec la couleur écartée, s'il y en a une), ou un défaut restant. Ne pas décrire le schéma, sauf si une analyse
+est demandée.
 
 ## Si ça coince
 

@@ -26,7 +26,7 @@ import re
 import unicodedata
 
 import layout
-from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, SUPPORTS, TITLE, Diagram, text_height, text_width
+from kit import COLORS, CORNERS, FRAME, INK, LINKS, MONO, SMALL, SUB, SUBT, SUPPORTS, TITLE, Diagram, text_height, text_width, themed
 
 MIN_W = 120                   # largeur minimale d'un bloc : proche du texte même quand il est court (kit : 160)
 
@@ -122,7 +122,7 @@ def parse(text):
     if kind not in KINDS:
         raise SpecError(f"première ligne : « <type> Titre », type parmi {', '.join(KINDS)}")
     doc = {"kind": kind, "title": title.strip(), "opts": _options(opts), "sub": None, "nodes": [], "groups": {}, "links": [], "notes": [],
-           "legend": {}, "body": [], "cols": None, "plan": []}
+           "legend": {}, "body": [], "cols": None, "plan": [], "palette": {}}
     ids, stack = {}, []
 
     def fail(n, msg):
@@ -158,6 +158,18 @@ def parse(text):
             ids[gid] = "cadre"
             stack.append(gid)
             doc["body"].append(("open", "cadre", name))
+            continue
+        word, _, rest = line.partition(" ")
+        if key(word) == "palette" and not re.search(">| -- ", line):      # sinon : un lien depuis un bloc « palette »
+            for item in re.sub(r"\s*=\s*", "=", rest).split():
+                name, _, code = item.partition("=")
+                if key(name) in doc["palette"]:
+                    fail(n, f"« {name} » déjà dans la palette")
+                doc["palette"][key(name)] = code
+            try:
+                themed(doc["palette"])
+            except ValueError as e:
+                fail(n, e)
             continue
         line, attrs = _attrs(line)
         word, _, rest = line.partition(" ")
@@ -288,7 +300,8 @@ def _diagram(doc):
     date = next((a[5:] for a in doc["opts"] if key(a).startswith("date ")), None)
     return Diagram(doc["title"], lang="en" if "en" in o else "fr", subtitle=doc["sub"],
                    style="classique" if "classique" in o else "croquis", header="sans titre" not in o,
-                   date=False if "sans date" in o else date, support=next((s for s in SUPPORTS if s in o), None))
+                   date=False if "sans date" in o else date, support=next((s for s in SUPPORTS if s in o), None),
+                   palette=doc["palette"])
 
 
 def _legend(d, doc, roles, links, colors, planned):
@@ -504,7 +517,7 @@ def _draw(doc, nodes, links, lks, plan):
             near = plan.items.get(l["a"]) is not None and plan.items[l["a"]].shape == "diamond"
             _, x, y = _label_spot(pts, w, h, solid + heads, labels, segs, borders, k, near)
             labels.append((x, y, x + w, y + h))
-            d.text(text, x, y, SUBT, LINKS[color] if color != "noir" else SUB, align="left")
+            d.text(text, x, y, SUBT, d.links[color] if color != "noir" else SUB, align="left")
     real = [n for n in nodes if not n["role"].startswith("·")]
     roles = ["erreur" if n["role"] == "fin" and n["color"] == "rouge" else n["role"] for n in real]
     planned = next((n["color"] for n in real if n.get("planned") and not n["badge"]), None)
