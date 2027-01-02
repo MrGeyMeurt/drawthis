@@ -54,6 +54,7 @@ ALIAS = {"declencheur": "debut", "start": "debut", "step": "etape", "decision": 
          "new": "nouveau", "removed": "retire", "composant": "service", "frame": "cadre", "group": "cadre",
          "cycle-de-vie": "cycle", "matrix": "matrice", "lifecycle": "cycle", "actor": "acteur", "ai": "ia"}
 ATTRS = {*COLORS, *LINKS, "prevu", "planned", "pointille", "dashed", "rect", "ellipse", "cylinder", "diamond"}
+OPTIONS = {"en", "fr", "classique", "croquis", "sans titre", "sans date", "sans legende"}      # et « date … » ; fr, croquis : par défaut
 PLAIN = {"note", "legende", "legend", "sous-titre", "subtitle"}      # lignes sans attribut
 NO_BLOCK = {"structure": "une structure n'a ni bloc ni lien : « cadre Nom { », « zone couleur Nom = feuille ; … », « colonne Titre », « texte … »",
             "matrice": "une matrice n'a ni bloc ni lien : « gardé / modifié / nouveau / retiré Nom = actuel | détail > cible | détail »"}
@@ -91,6 +92,19 @@ def _attrs(line):
     return line[:m.start()], out
 
 
+def _options(attrs):
+    """Options de la première ligne."""
+    out = []
+    for o in filter(None, (o.strip() for a in attrs for o in a.split(","))):
+        if out and key(out[-1]).startswith("date ") and re.fullmatch(r"\d{4}", o):      # « date Dec 3, 2026 »
+            out[-1] += ", " + o
+        elif key(o) in OPTIONS or key(o).startswith("date "):
+            out.append(o)
+        else:
+            raise SpecError(f"première ligne : option inconnue « {o} » (possibles : en, classique, sans titre, sans date, sans légende, date …)")
+    return out
+
+
 def _pair(s):
     t, _, sub = s.partition("|")
     return t.strip(), sub.strip() or None
@@ -105,7 +119,7 @@ def parse(text):
     kind = key(kind)
     if kind not in KINDS:
         raise SpecError(f"première ligne : « <type> Titre », type parmi {', '.join(KINDS)}")
-    doc = {"kind": kind, "title": title.strip(), "opts": [o.strip() for a in opts for o in a.split(",")], "sub": None, "nodes": [], "groups": {}, "links": [], "notes": [],
+    doc = {"kind": kind, "title": title.strip(), "opts": _options(opts), "sub": None, "nodes": [], "groups": {}, "links": [], "notes": [],
            "legend": {}, "body": [], "cols": None, "plan": []}
     ids, stack = {}, []
 
@@ -181,6 +195,8 @@ def parse(text):
             if w == "legende" or w == "legend":
                 if kind == "structure":
                     fail(n, "une structure n'a pas de légende : le nom de chaque zone est écrit dessus")
+                if "sans legende" in map(key, doc["opts"]):
+                    fail(n, "« légende … » sans effet avec {sans légende} : retirer l'une ou l'autre")
                 doc["legend"][" ".join(words[1:])] = right.strip()
                 continue
             if w == "note":
@@ -775,4 +791,7 @@ def _matrix(doc):
 
 def build(text) -> Diagram:
     doc = parse(text)
-    return {"sequence": _sequence, "structure": _structure, "matrice": _matrix}.get(doc["kind"], _graph)(doc)
+    d = {"sequence": _sequence, "structure": _structure, "matrice": _matrix}.get(doc["kind"], _graph)(doc)
+    if "sans legende" in map(key, doc["opts"]):
+        d._legend = None
+    return d

@@ -96,6 +96,18 @@ class Remplacement(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 load_scene(png, [("absent", "x")])
 
+    def test_sans_legende_survit_a_une_mise_a_jour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "s.png"
+            blank = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\0IEND\xaeB`\x82"
+            src = "workflow T\ndébut d = D\nétape a = A\nchoix c = C ?\nfin b = B\nd > a > c > b\nplan {\nd\na\nc\nb\n}"
+            for subs, shown in (([("étape a = A", "étape a = Après")], True), ([("workflow T", "workflow T {sans légende}")], False),
+                                ([("étape a = A", "étape a = Après")], False)):
+                png.write_bytes(render.png_add_text(blank, {render.GEN_KEY: src}))
+                data, new = load_scene(png, subs)
+                self.assertEqual("décision" in [e.get("text") for e in data["elements"]], shown)
+                src = new.replace("étape a = Après", "étape a = A")
+
 
 class Profils(unittest.TestCase):
     def test_rendus_simultanes_ne_partagent_pas_de_profil(self):

@@ -60,6 +60,9 @@ class Lecture(unittest.TestCase):
         self.refuse("workflow X\nétape a = A\nétape a = B", "déjà pris")
         self.refuse("infra X\ncadre z = Zone {\nservice a = A", "cadre non fermé")
         self.refuse("workflow X\nétape a = A {violette}\nplan {\na\n}", "attribut inconnu")
+        self.refuse("workflow X {sans legend}\nétape a = A", "option inconnue « sans legend »")
+        self.refuse("workflow X {date}\nétape a = A", "option inconnue « date »")
+        self.refuse("workflow X {sans légende}\nétape a = A\nlégende bleu = tâche", "ligne 3 : « légende … » sans effet")
 
     def test_accents_et_alias(self):
         a = scene("séquence S\nacteur u = U\ncomposant b = B\nu > b : x")
@@ -105,6 +108,18 @@ class Charte(unittest.TestCase):
         self.assertFalse(any(s.startswith("Updated") for s in t))
         self.assertNotIn("T", texts(scene("workflow T {sans titre}\nétape a = A\nplan {\na\n}")))
         self.assertEqual(scene("cycle T {classique}\nactif a = A\nplan {\na\n}")["x-diagram"]["style"], "classique")
+        self.assertIn("Updated Dec 3, 2026", texts(scene("workflow T {en, date Dec 3, 2026}\nétape a = A\nplan {\na\n}")))
+
+    def test_sans_legende(self):
+        """Tous les types qui en ont une ; la date, elle, reste."""
+        for text, name in ((WORKFLOW, "étape"), ("matrice T\ngardé A = b", "gardé"),
+                           ("séquence T\nacteur u = U\ncomposant a = A\nstockage b = B\nu > a : x\na > b : y\nb ~> a : z", "appel")):
+            head, body = text.split("\n", 1)
+            self.assertIn(name, texts(scene(text)))
+            data = scene(f"{head} {{sans légende}}\n{body}")
+            self.assertNotIn(name, texts(data))
+            self.assertTrue(texts(data)[-1].startswith("Mis à jour le "))
+            self.assertEqual(render.validate(data), ([], []))
 
 
 class Plan(unittest.TestCase):
